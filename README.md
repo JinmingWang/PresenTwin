@@ -1,6 +1,8 @@
 # PresenTwin
 
-<img src="assets/presentwin.png" width="112" height="112" alt="Two facing profiles with a signal connecting their brains">
+<p align="center">
+  <img src="assets/presentwin.png" width="224" alt="PresenTwin logo">
+</p>
 
 **English** · [简体中文](README.zh-CN.md)
 

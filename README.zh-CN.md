@@ -1,6 +1,8 @@
 # PresenTwin
 
-<img src="assets/presentwin.png" width="112" height="112" alt="两个相对的人物侧影，一道信号连接着两人的大脑">
+<p align="center">
+  <img src="assets/presentwin.png" width="224" alt="PresenTwin 标志">
+</p>
 
 [English](README.md) · **简体中文**
 
