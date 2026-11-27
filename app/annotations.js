@@ -1,11 +1,5 @@
 // The overlay lives next to the sandboxed presenter frame. Updating its geometry
 // is separate from rendering its contents so scrolling never resets a text field.
-function overlayNotes() {
-  const notes = selected.notes.map((n) => edited.get(n.id) || n);
-  for (const n of edited.values())
-    if (!selected.notes.some((saved) => saved.id === n.id)) notes.push(n);
-  return notes;
-}
 function beginPlace(note, kind) {
   if (live) return;
   placement = { note, kind };
@@ -50,7 +44,7 @@ function bindPlacement() {
   host.onpointerdown = (e) => {
     const pin = e.target.closest('.pin');
     if (!pin || e.button !== 0 || live || placement || picking) return;
-    const note = overlayNotes().find((n) => n.id === pin.dataset.pin);
+    const note = selected.notes.find((n) => n.id === pin.dataset.pin);
     if (!note) return;
     e.preventDefault();
     host.classList.add('dragging');
@@ -97,9 +91,8 @@ function bindPlacement() {
       toggleNote(pin.dataset.pin);
       return;
     }
-    if (expanded.has(pin.dataset.pin)) expanded.delete(pin.dataset.pin);
-    else expanded.add(pin.dataset.pin);
-    renderOverlay();
+    const id = pin.dataset.pin;
+    applyOperations({ type: 'note', sourceNoteId: id, value: expanded.has(id) ? 'collapsed' : 'expanded' });
     tutorialEvent('pin', {n:noteNumber(pin.dataset.pin), open:expanded.has(pin.dataset.pin)});
     pinById(pin.dataset.pin)?.focus({ preventScroll: true });
   };
@@ -116,7 +109,7 @@ function bindPlacement() {
     e.preventDefault();
     const step = e.shiftKey ? 20 : 5;
     const p = pins.get(pin.dataset.pin),
-      note = overlayNotes().find((n) => n.id === pin.dataset.pin);
+      note = selected.notes.find((n) => n.id === pin.dataset.pin);
     if (!p || !note) return;
     requestPlace(note, 'move', {
       x: Math.max(
@@ -130,34 +123,19 @@ function bindPlacement() {
     });
   };
 }
-async function finishPlace({ position, x, y }) {
-  const { note, kind } = locating,
-    projectId = selected.id;
+function finishPlace({ position, x, y }) {
+  const { note, kind } = locating;
   locating = null;
   placement = null;
   if (live) return;
+  const current = selected.notes.find(item => item.id === note.id);
+  if (!current && kind !== 'new') return;
   pins.set(note.id, { id: note.id, x, y });
-  if (
-    kind === 'new' ||
-    kind === 'edit-position' ||
-    (activeNote === note.id && sidebarOpen) ||
-    edited.has(note.id)
-  ) {
-    edited.set(note.id, { ...(edited.get(note.id) || note), position });
-    selectNote(note.id);
-    configure(true);
-    if (kind === 'new') $('#note-text').focus({ preventScroll: true });
-    tutorialEvent('place', {n:noteNumber(note.id), anchor:position.anchor, kind});
-    return;
-  }
-  await updateEditorNotes(projectId, (p) => {
-    const existing = p.notes.find((n) => n.id === note.id);
-    if (existing) existing.position = position;
-  });
-  if (selected?.id !== projectId || live) return;
+  storeNote(note.id, { ...(current || note), position }, current ? 'position' : null);
   selectNote(note.id);
   configure(true);
-  pinById(note.id)?.focus({ preventScroll: true });
+  if (kind === 'new') $('#note-text').focus({ preventScroll: true });
+  if (kind === 'move') pinById(note.id)?.focus({ preventScroll: true });
   tutorialEvent('place', {n:noteNumber(note.id), anchor:position.anchor, kind});
 }
 function cancelPick() {
@@ -192,40 +170,93 @@ function layoutOverlay() {
     }
   }
   for (const box of $('#bubbles').children) {
-    const p = pins.get(box.dataset.bubble);
-    box.hidden = !current || !p || box.dataset.brokenAnchor === 'true';
-    if (!p) continue;
-    const bw = box.offsetWidth,
-      bh = box.offsetHeight,
-      gap = 18;
-    box.style.left =
-      bound(p.x + gap + bw <= w - 4 ? p.x + gap : p.x - gap - bw, 4, w - bw - 4) + 'px';
-    box.style.top =
-      bound(p.y + gap + bh <= h - 4 ? p.y + gap : p.y - gap - bh, 4, h - bh - 4) + 'px';
+    const id = box.dataset.bubble;
+    const p = drag?.id === id && drag.moved ? drag.point : pins.get(id);
+    box.hidden = !current || !p || box.dataset.brokenAnchor === 'true' || !!placement || !!picking;
+    if (box.hidden) continue;
+    const bw = box.offsetWidth, bh = box.offsetHeight, gap = 18;
+    if (!box.hasAttribute('data-resizing')) {
+      box.dataset.left = String(p.x + gap + bw > w - 4 && p.x > w / 2);
+      box.dataset.above = String(p.y + gap + bh > h - 4 && p.y > h / 2);
+    }
+    box.style.left = bound(box.dataset.left === 'true' ? p.x - gap - bw : p.x + gap, 4, w - bw - 4) + 'px';
+    box.style.top = bound(box.dataset.above === 'true' ? p.y - gap - bh : p.y + gap, 4, h - bh - 4) + 'px';
   }
 }
+function bindBubbleResize(handle) {
+  const box = handle.closest('.note-bubble');
+  const stage = box.closest('.stage-box');
+  let start;
+  function resize(width, height) {
+    box.dataset.sized = '';
+    box.style.width = Math.min(stage.clientWidth - 8, Math.max(140, Math.round(width))) + 'px';
+    box.style.height = Math.min(stage.clientHeight - 8, Math.max(76, Math.round(height))) + 'px';
+    layoutOverlay();
+  }
+  function commit() {
+    draft.boxSize = {width:box.offsetWidth, height:box.offsetHeight};
+    rememberChanges('boxSize');
+    tutorialEvent('resize', {n:noteNumber(draft.id)});
+  }
+  handle.onpointerdown = e => {
+    if (e.button !== 0 || start) return;
+    e.preventDefault();
+    handle.focus({preventScroll:true});
+    handle.setPointerCapture(e.pointerId);
+    start = {id:e.pointerId, x:e.clientX, y:e.clientY, w:box.offsetWidth, h:box.offsetHeight};
+    box.dataset.resizing = '';
+  };
+  handle.onpointermove = e => {
+    if (!start || e.pointerId !== start.id) return;
+    resize(start.w + (e.clientX - start.x) * (box.dataset.left === 'true' ? -1 : 1),
+      start.h + (e.clientY - start.y) * (box.dataset.above === 'true' ? -1 : 1));
+  };
+  handle.onlostpointercapture = () => {
+    if (!start) return;
+    const changed = start.w !== box.offsetWidth || start.h !== box.offsetHeight;
+    start = null;
+    delete box.dataset.resizing;
+    if (changed && draft?.id === box.dataset.bubble) commit();
+    layoutOverlay();
+  };
+  handle.onkeydown = e => {
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 32 : 8;
+    resize(box.offsetWidth + ({ArrowRight:step, ArrowLeft:-step}[e.key] || 0),
+      box.offsetHeight + ({ArrowDown:step, ArrowUp:-step}[e.key] || 0));
+    commit();
+  };
+}
+
 function renderOverlay() {
   if (!selected || !$('#pins')) return;
-  const notes = overlayNotes();
+  const notes = selected.notes;
   $('#pins').innerHTML = notes
     .map((n, i) => {
       const on = live ? expanded.has(n.id) : activeNote === n.id;
       return `<button class="pin ${on ? 'current' : ''}" data-pin="${safe(n.id)}" ${live ? 'aria-expanded' : 'aria-pressed'}="${on}" aria-label="${noteLabel(i + 1)}" title="${live ? L('Expand or collapse note', '展开或收起批注') : L('Edit in sidebar or drag to move', '在侧栏编辑或拖动以移动')}">${i + 1}</button>`;
     })
     .join('');
-  $('#bubbles').innerHTML = live
-    ? Array.from(expanded, (id) => {
-        const i = notes.findIndex((n) => n.id === id);
-        if (i < 0) return '';
-        return `<article class="note-bubble" data-bubble="${safe(id)}"><header class="bubble-head"><b>${noteLabel(i + 1)}</b>${warningSign()}<button class="icon-btn" aria-label="${L('Collapse note', '收起批注')}">${icon('close', 15)}</button></header><div class="note-text">${safe(notes[i].text)}</div></article>`;
-      }).join('')
-    : '';
-  $('#bubbles').onclick = (e) => {
-    const b = e.target.closest('button');
-    if (!live || !b) return;
-    const id = b.closest('[data-bubble]').dataset.bubble;
-    expanded.delete(id);
-    renderOverlay();
+  const visible = live ? expanded : activeNote && !placement && !picking ? [activeNote] : [];
+  $('#bubbles').innerHTML = Array.from(visible, id => {
+    const i = notes.findIndex(n => n.id === id);
+    if (i < 0) return '';
+    const note = notes[i];
+    const size = note.boxSize ? `data-sized style="width:${note.boxSize.width}px;height:${note.boxSize.height}px"` : '';
+    const resize = L('Resize note box: drag or use the arrow keys', '调整批注框大小：拖动或使用方向键');
+    return `<article class="note-bubble" data-bubble="${safe(id)}" ${size}><header class="bubble-head"><b>${noteLabel(i + 1)}</b>${warningSign()}<button class="icon-btn collapse-bubble" aria-label="${L('Collapse note', '收起批注')}">${icon('close', 15)}</button></header>
+      <div class="note-text">${safe(note.text)}</div>
+      ${live ? '' : `<button class="resize-bubble" title="${resize}" aria-label="${resize}">${icon('resize', 16)}</button>`}</article>`;
+  }).join('');
+  const handle = $('.resize-bubble');
+  if (handle) bindBubbleResize(handle);
+  $('#bubbles').onclick = e => {
+    const button = e.target.closest('.collapse-bubble');
+    if (!button) return;
+    const id = button.closest('[data-bubble]').dataset.bubble;
+    if (live) applyOperations({ type: 'note', sourceNoteId: id, value: 'collapsed' });
+    else collapseNote();
     pinById(id)?.focus({ preventScroll: true });
   };
   const layer = $('#placement-layer'),

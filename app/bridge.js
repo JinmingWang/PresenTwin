@@ -362,8 +362,10 @@ function presenterBridge(pageUrl) {
       return;
     }
     if (e.data.pt === 'reveal') {
-      const n = notes.find((note) => note.id === e.data.id);
-      const el = find(n?.position?.anchor || n?.selector);
+      const index = notes.findIndex(note => note.id === e.data.id);
+      if (index < 0 || pointFor(notes[index], index)) return;
+      const n = notes[index];
+      const el = find(n.position?.anchor || n.selector);
       if (el?.getClientRects().length) {
         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
         if (n.position) {

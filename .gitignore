@@ -26,3 +26,6 @@ __tests__/
 Thumbs.db
 
 TODO*
+
+# Generated offline release installers
+/dist/

@@ -1,8 +1,7 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $('#app'),
   dialog = $('#dialog');
-let db,
-  projects = [],
+let projects = [],
   selected = null,
   section = 'all',
   query = '',
@@ -29,11 +28,12 @@ function guard(fn) {
     try {
       await fn(...args);
     } catch (err) {
+      if (err.name === 'AbortError') return;
       const message =
         err.name === 'QuotaExceededError'
           ? L(
-              'Browser storage is full. Export a backup and free some space.',
-              '浏览器存储空间已满。请导出备份后释放空间。'
+              'Storage is full. Free some space and retry.',
+              '存储空间已满，请释放空间后重试。'
             )
           : err.message || String(err);
       if (dialog.open) {
@@ -48,19 +48,14 @@ function guard(fn) {
     }
   };
 }
-async function refresh() {
-  projects = await transaction(db, 'readonly', (store) => store.getAll());
-  for (const project of projects)
-    project.notes = project.notes.map((note) => normalizeNote(note, note.id));
-  if (selected && !tutorial) selected = projects.find((p) => p.id === selected.id);
-}
 function nav(id, name, label, count) {
   return `<button data-nav="${id}" aria-label="${label}" ${section === id ? 'aria-current="page"' : ''} class="btn${section === id ? ' primary' : ''}">${icon(name)}<span class="nav-word">${label}</span>${count === undefined ? '' : `<small>${count}</small>`}</button>`;
 }
 function renderLibrary() {
+  const settings = section === 'settings';
   const guide = section === 'guide';
   const learning = section === 'tutorial';
-  const title = learning ? L('Learn PresenTwin', '学习 PresenTwin') : guide
+  const title = settings ? L('Settings', '设置') : learning ? L('Learn PresenTwin', '学习 PresenTwin') : guide
     ? L('Field guide', '使用指南')
     : section === 'starred'
       ? L('Starred presentations', '已收藏的演示')
@@ -72,13 +67,13 @@ function renderLibrary() {
   document.title = 'PresenTwin · ' + title;
   app.innerHTML = `<div class="shell"><aside class="rail"><button class="brand" data-nav="all" aria-label="${L('PresenTwin library', 'PresenTwin 演示文稿库')}"><img class="brand-mark" src="${BRAND_ICON}" width="36" height="36" alt="">PresenTwin</button>
     <div class="rail-group"><div class="eyebrow">${workspace}</div><nav class="nav" aria-label="${workspace}">${nav('all', 'library', L('All projects', '全部项目'), projects.length)}${nav('starred', 'star', L('Starred', '已收藏'), projects.filter((p) => p.favorite).length)}</nav></div>
-    <div class="rail-group"><div class="eyebrow">${resources}</div><nav class="nav" aria-label="${resources}">${nav('guide', 'book', guideLabel)}<button class="btn" id="annotation-backups" aria-label="${L('Annotation backups', '批注备份')}">${icon('disk')}<span class="nav-word">${L('Annotation backups', '批注备份')}</span></button></nav></div>
+    <div class="rail-group"><div class="eyebrow">${resources}</div><nav class="nav" aria-label="${resources}">${nav('guide', 'book', guideLabel)}${nav('settings', 'grid', L('Settings', '设置'))}</nav></div>
     ${languageControl()}<div class="rail-foot">${icon('terminal', 15)} PresenTwin / v1.0</div></aside>
-    <main class="workspace"><header class="topbar"><div class="crumb">${icon('terminal', 16)} ${workspace} <span>/</span><b>${learning ? L('Tutorial', '教程') : guide ? L('Guide', '指南') : section === 'starred' ? L('Starred', '已收藏') : L('Library', '文稿库')}</b></div><div class="topbar-controls"><div class="online"><i></i> ${L('Local workspace', '本地工作区')}</div></div></header>
-    <div class="content ${guide ? 'guide' : ''}"><div class="hero"><div><div class="eyebrow">${guide ? L('Documentation', '文档') : L('Presentation studio', '演示工作室')}</div><h1>${title}</h1><p>${learning ? L('Choose a lesson. Practice notes last until you leave or restart the lesson.', '选择一节课。练习批注会保留到你离开或重新开始本课时。') : guide ? L('A reference for preparing and presenting web pages.', '了解如何准备并演示网页。') : L('Manage your web pages, presenter notes, and live sessions.', '管理演示网页、演讲批注和现场演示。')}</p></div>
-    ${guide || learning ? '' : `<div class="hero-actions"><button class="btn" data-tutorial-home>${icon('book',15)} ${L('Start tutorial','开始教程')}</button><button class="btn primary" id="import">${icon('upload')} ${L('Import presentation', '导入演示')}</button></div>`}</div>
+    <main class="workspace"><header class="topbar"><div class="crumb">${icon('terminal', 16)} ${workspace} <span>/</span><b>${settings ? L('Settings', '设置') : learning ? L('Tutorial', '教程') : guide ? L('Guide', '指南') : section === 'starred' ? L('Starred', '已收藏') : L('Library', '文稿库')}</b></div><div class="topbar-controls"><div class="online"><i></i> ${L('Local workspace', '本地工作区')}</div></div></header>
+    <div class="content ${guide ? 'guide' : ''}"><div class="hero"><div><div class="eyebrow">${guide ? L('Documentation', '文档') : L('Presentation studio', '演示工作室')}</div><h1>${title}</h1><p>${settings ? L('Choose the local folder for your project catalog.', '选择用于存放项目目录的本地文件夹。') : learning ? L('Choose a lesson. Practice notes last until you leave or restart the lesson.', '选择一节课。练习批注会保留到你离开或重新开始本课时。') : guide ? L('A reference for preparing and presenting web pages.', '了解如何准备并演示网页。') : L('Manage your web pages, presenter notes, and live sessions.', '管理演示网页、演讲批注和现场演示。')}</p></div>
+    ${guide || learning || settings ? '' : `<div class="hero-actions"><button class="btn" data-tutorial-home>${icon('book',15)} ${L('Start tutorial','开始教程')}</button><button class="btn primary" id="import">${icon('upload')} ${L('Add project', '添加项目')}</button></div>`}</div>
     ${
-      learning ? tutorialMenu() : guide
+      settings ? storageSettings() : learning ? tutorialMenu() : guide
         ? guideContent()
         : `<div class="toolbar"><h2>${L('Projects', '项目')} <span class="count" id="count"></span></h2>
     <div class="tools"><label class="search">${icon('search', 16)}<input type="search" id="search" placeholder="${searchLabel}" aria-label="${searchLabel}" value="${safe(query)}"></label>
@@ -96,10 +91,26 @@ function renderLibrary() {
         renderLibrary();
       })
   );
-  $('#annotation-backups').onclick = guard(backupDialog);
+  if (settings) {
+    const form = $('.folder-settings');
+    $('#choose-project-folder').onclick = guard(async () => {
+      const directory = await chooseWorkspaceEntry('directory', () => window.showDirectoryPicker({id:'presentwin-projects', startIn:appFolder}));
+      const parts = await appFolder.resolve(directory);
+      if (!parts?.length) throw Error(L('Choose a folder inside the app folder.', '请选择应用文件夹内的子文件夹。'));
+      form.elements.projectFolder.value = parts.join('/');
+    });
+    form.onsubmit = guard(async e => {
+      e.preventDefault();
+      await updateSettings({projectFolder:form.elements.projectFolder.value});
+      await refresh();
+      section = 'all';
+      renderLibrary();
+    });
+    return;
+  }
   bindTutorialLinks();
   if (guide || learning) return;
-  $('#import').onclick = importDialog;
+  $('#import').onclick = () => editProjectDetails();
   $('#search').oninput = (e) => {
     query = e.target.value;
     menu = null;
@@ -127,14 +138,14 @@ function renderCards() {
       ? L('Try another search.', '请换个关键词试试。')
       : starred
         ? L('Use the star on a project to keep it here.', '点击项目上的星标，即可在这里查看。')
-        : L('Import an HTML presentation to begin.', '请导入一个 HTML 演示文件。');
+        : L('Choose Add project to link a presentation.', '选择“添加项目”以链接演示页面。');
     $('#listing').innerHTML = `<div class="empty"><h2>${heading}</h2><p>${help}</p></div>`;
   }
   $('#listing').onclick = guard(cardAction);
 }
 function card(p) {
   const title = safe(p.title);
-  const noteCount = L(
+  const noteCount = p.noteError ? L('Check annotation path', '请检查批注路径') : L(
     `${p.notes.length} ${p.notes.length === 1 ? 'note' : 'notes'}`,
     `${p.notes.length} 条批注`
   );
@@ -142,7 +153,7 @@ function card(p) {
     <div class="card-body"><div class="card-title"><h3>${title}</h3><button class="icon-btn ${p.favorite ? 'on' : ''}" data-action="star" aria-label="${L('Star ', '收藏：')}${title}" aria-pressed="${p.favorite}">${icon('star')}</button></div>
     ${p.description ? `<p>${safe(p.description)}</p>` : ''}<div class="meta"><span class="file-name">${icon('code', 14)} ${safe(p.file)}</span><span>${icon('note', 14)} ${noteCount}</span></div>
     <div class="card-actions"><button class="btn prepare" data-action="prepare">${icon('edit', 15)} ${L('Prepare', '准备')}</button><button class="btn" data-action="present">${icon('play', 14)} ${L('Present', '演示')}</button><button class="icon-btn more" data-action="more" aria-expanded="${menu === p.id}" aria-label="${L('More options for ', '更多操作：')}${title}">${icon('more')}</button></div></div>
-    ${menu === p.id ? `<div class="more-menu"><button data-action="rename">${L('Edit project details', '编辑项目信息')}</button>${p.source ? `<button data-action="reconnect">${L('Reconnect source', '重新连接来源')}</button>` : ''}<button data-action="export">${L('Export project', '导出项目')}</button><button data-action="delete" class="danger">${L('Delete project', '删除项目')}</button></div>` : ''}</article>`;
+    ${menu === p.id ? `<div class="more-menu"><button data-action="rename">${L('Edit project details', '编辑项目信息')}</button><button data-action="delete" class="danger">${L('Delete project', '删除项目')}</button></div>` : ''}</article>`;
 }
 async function cardAction(e) {
   const b = e.target.closest('[data-action]');
@@ -160,7 +171,8 @@ async function cardAction(e) {
     return;
   }
   if (action === 'star') {
-    await changeProject(db, p.id, (row) => {
+    await updateCatalog(rows => {
+      const row = requireRow(rows, p.id);
       row.favorite = !row.favorite;
     });
     await refresh();
@@ -173,32 +185,16 @@ async function cardAction(e) {
     confirmAction(
       L('Delete project?', '删除此项目？'),
       L(
-        `Remove “${p.title}” and its notes from this browser?`,
-        `从此浏览器中移除“${p.title}”及其批注？`
+        `Remove “${p.title}” from projects.json? Its HTML and annotation files stay on disk.`,
+        `从 projects.json 移除“${p.title}”？HTML 和批注文件将保留在磁盘上。`
       ),
       L('Delete project', '删除项目'),
       async () => {
-        await transaction(db, 'readwrite', (s) => s.delete(p.id));
-        firstOpenSources.delete(p.id);
+        await updateCatalog(rows => rows.splice(rows.indexOf(requireRow(rows, p.id)), 1));
         await refresh();
         renderLibrary();
       }
     );
-  else if (action === 'reconnect') sourceDialog(p);
-  else if (action === 'export') {
-    const backup = portableBackup(p);
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(backup, null, 2)], {
-        type: 'application/json'
-      })
-    );
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = p.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_') + '.presentwin.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    tell(L('Project exported.', '已导出项目。'));
-  }
 }
 function confirmAction(title, description, button, action) {
   showDialog(
@@ -209,23 +205,6 @@ function confirmAction(title, description, button, action) {
     await action();
     dialog.close();
   });
-}
-async function saveImports(pages) {
-  await transaction(db, 'readwrite', (s) => {
-    pages.forEach((p) => s.add(p));
-  });
-  await syncAnnotationFolder();
-  await refresh();
-  dialog.close();
-  section = 'all';
-  query = '';
-  renderLibrary();
-  tell(
-    L(
-      'Imported ' + pages.length + ' presentation' + (pages.length === 1 ? '' : 's') + '.',
-      '已导入 ' + pages.length + ' 个演示。'
-    )
-  );
 }
 document.addEventListener('click', (e) => {
   if (menu && !e.target.closest('.more,.more-menu')) {

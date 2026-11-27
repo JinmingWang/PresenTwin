@@ -1,0 +1,100 @@
+// The local launcher adds this credential only to the page it serves on loopback.
+const launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
+async function localRequest(action, path, data) {
+  const response = await fetch('/' + action, {method:'POST', mode:'same-origin',
+    headers:{'Content-Type':'application/json','X-PresenTwin-Key':launcherKey},
+    body:JSON.stringify({path, data})});
+  if (!response.ok) {
+    const message = (await response.text()) || response.statusText;
+    if (response.status === 404) throw new DOMException(path + ': ' + message, 'NotFoundError');
+    throw Error(message);
+  }
+  return response;
+}
+
+class LocalEntry {
+  constructor(path = '', kind = 'directory') {
+    this.path = path;
+    this.name = path.split('/').pop();
+    this.kind = kind;
+  }
+  child(name, kind) {
+    return new LocalEntry(this.path ? this.path + '/' + name : name, kind);
+  }
+  getFileHandle(name) { return this.child(name, 'file'); }
+  getDirectoryHandle(name) { return this.child(name, 'directory'); }
+  resolve(entry) { return entry instanceof LocalEntry ? entry.path.split('/').filter(Boolean) : null; }
+  async getFile() {
+    const response = await localRequest('read', this.path);
+    return new File([await response.blob()], this.name, {
+      type:response.headers.get('Content-Type'), lastModified:Number(response.headers.get('X-Modified'))});
+  }
+  async *values() {
+    const response = await localRequest('list', this.path);
+    for (const entry of await response.json()) yield this.child(entry.name, entry.kind);
+  }
+}
+
+// Resolve in-app picks as portable relative paths. Native picks outside the app
+// still use the browser's existing external-source handle workflow.
+async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
+  if (!launcherKey) return nativePicker();
+  const picker = document.createElement('dialog');
+  const title = kind === 'file' ? L('Choose HTML file', '选择 HTML 文件') : L('Choose folder', '选择文件夹');
+  picker.setAttribute('aria-label', title);
+  picker.innerHTML = `<h2>${title}</h2><label class="field"><span></span><select size="8"></select></label>
+    <div class="dialog-actions"><button class="btn" data-up>${L('Up one folder','上一级')}</button>
+    <button class="btn" data-cancel>${L('Cancel','取消')}</button><button class="btn primary" data-pick></button></div>`;
+  document.body.append(picker);
+  const select = $('select',picker), pick = $('[data-pick]',picker);
+  let folder = appFolder, choice, entries;
+  function update() {
+    const entry = entries[select.selectedIndex];
+    pick.textContent = entry?.kind === 'directory' ? L('Open folder','打开文件夹')
+      : kind === 'directory' ? L('Use this folder','使用此文件夹') : L('Choose file','选择文件');
+    pick.disabled = !entry && kind === 'file';
+  }
+  async function list() {
+    entries = [];
+    for await (const child of folder.values())
+      if (kind === 'file' || child.kind === 'directory') entries.push(child);
+    entries.sort((a,b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+    // A folder picker also offers the currently displayed folder.
+    if (kind === 'directory') entries.unshift(null);
+    select.replaceChildren(...entries.map(entry => new Option(entry ? entry.name + (entry.kind === 'directory' ? '/' : '')
+      : L('This folder','当前文件夹'))));
+    select.selectedIndex = entries.length ? 0 : -1;
+    $('label span',picker).textContent = './' + folder.path;
+    $('[data-up]',picker).disabled = !folder.path;
+    update();
+  }
+  try {
+    await list();
+    select.onchange = update;
+    pick.onclick = guard(async () => {
+      const entry = entries[select.selectedIndex];
+      if (entry?.kind === 'directory') { folder = entry; await list(); }
+      else { choice = entry || folder; picker.close(); }
+    });
+    select.ondblclick = () => pick.click();
+    $('[data-up]',picker).onclick = guard(async () => {
+      folder = new LocalEntry(folder.path.split('/').slice(0,-1).join('/'));
+      await list();
+    });
+    $('[data-cancel]',picker).onclick = () => picker.close();
+    let external;
+    if (allowExternal && window.showDirectoryPicker && window.showOpenFilePicker) {
+      const button = document.createElement('button');
+      button.className = 'btn';
+      button.textContent = L('Browse outside app folder…','浏览应用文件夹外的来源…');
+      button.onclick = () => { external = nativePicker(); picker.close(); };
+      picker.append(button);
+    }
+    const closed = new Promise(resolve => picker.addEventListener('close',resolve,{once:true}));
+    picker.showModal();
+    await closed;
+    if (external) return await external;
+    if (!choice) throw new DOMException('Cancelled','AbortError');
+    return choice;
+  } finally { picker.remove(); }
+}

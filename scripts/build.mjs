@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { quadraticPage } from '../examples/quadratic/lesson.mjs';
 import { lessonBook } from '../tutorial/lessons.mjs';
 import {
   tutorialManual,
@@ -12,19 +13,20 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file) => readFile(path.join(root, file), 'utf8');
 const brandIcon = await readFile(path.join(root, 'assets/presentwin.png'), 'base64');
-const examples = JSON.parse(await read('examples/manifest.json'));
-const legacyQuadratic = JSON.parse(await read('examples/legacy/quadratic-formula.json'));
-for (const project of examples) {
-  project.notes = JSON.parse(await read('annotations/' + project.id + '.json'));
-  project.html = await read('examples/' + project.file);
-}
+const lessonSources = await Promise.all(
+  ['lesson.css', 'graph.js', 'lesson.js'].map(file => read('examples/quadratic/' + file))
+);
+for (const [language, file] of [['en', 'QuadraticFormula.html'], ['zh-CN', 'QuadraticFormula.zh-CN.html']])
+  await output('examples/' + file, quadraticPage(language, ...lessonSources));
 const modules = [
   'language',
   'model',
   'icons',
   'import',
+  'launcher',
   'sources',
-  'backups',
+  'file-library',
+  'legacy-library',
   'project-details',
   'practice-page',
   'tutorial',
@@ -51,11 +53,7 @@ const drawings = [tutorialThumbnail, tutorialPicture, tutorialPath, tutorialManu
   .map((fn) => fn.toString())
   .join('\n');
 const code =
-  "'use strict';\n(() => {\nconst EXAMPLES = " +
-  JSON.stringify(examples) +
-  ';\nconst LEGACY_QUADRATIC = ' +
-  JSON.stringify(legacyQuadratic) +
-  ';\nconst TUTORIALS = ' +
+  "'use strict';\n(() => {\nconst TUTORIALS = " +
   JSON.stringify(books) +
   ';\nconst GUIDE_IMAGES = ' +
   JSON.stringify(guideImages) +

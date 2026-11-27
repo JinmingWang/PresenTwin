@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install PresenTwin
+Comment=Install and open your presentation library
+Exec=sh -c "exec sh \\"\\$(dirname \\"\\$1\\")/setup/install.sh\\"" sh %k
+Terminal=false
+Icon=system-software-install
+Categories=Office;Presentation;

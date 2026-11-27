@@ -39,20 +39,6 @@ function weatherPage() {
   </script></html>`;
 }
 
-// Earlier releases saved an ordinary project per lesson. Require both the stock title
-// and distinctive bundled page markup so a personal Weather.html stays in the library.
-function isLegacyLessonCopy(project) {
-  if (project.source || project.file !== 'Weather.html' || typeof project.html !== 'string')
-    return false;
-  if (!project.html.includes('<div class="target" id="target-a">') ||
-      !project.html.includes('<div class="target" id="target-b">') ||
-      !project.html.includes('<h2 id="week-title">') ||
-      !project.html.includes('id="temp" type="range" min="12" max="24"')) return false;
-  return Object.entries(TUTORIALS).some(([lang, book]) =>
-    book.some(lesson => lesson.steps &&
-      project.title === (lang === 'en' ? 'Practice · ' : '练习 · ') + lesson.title));
-}
-
 function practiceNotes(lesson) {
   const note = (text, anchor, operations = []) => ({
     text,

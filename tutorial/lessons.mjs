@@ -10,8 +10,7 @@ export function lessonBook(lang) {
   const read = (...copy) => step('check', {}, '', ...copy);
   const open = (n, ...copy) => step('select', { n }, 'row' + n, ...copy);
   const openPin = (n, ...copy) => step('select', { n }, 'pin' + n, ...copy);
-  const save = (n, match, ...copy) =>
-    step('save', { n, ...match }, '.form-actions .primary', ...copy);
+  const edit = (n, match, focus, ...copy) => step('edit', { n, ...match }, focus, ...copy);
   const backInEditor = t('The audience window has closed. Add note is back at the top of your presenter window, where you can edit your notes again.', '观众窗口已经关闭，演讲者窗口顶部又出现了“添加批注”，你可以继续编辑批注了。');
   const start = step(
     'present',
@@ -61,14 +60,14 @@ export function lessonBook(lang) {
           t('The page is ready for you to choose a spot for your first note. The circle labeled <b>Target A</b> is your practice spot.', '现在可以为第一条批注选位置了。页面上标着<b>靶心 A</b>的圆圈就是这次练习的位置。'),
           t('Click the middle of <b>Target A</b>.', '点击<b>靶心 A</b>的中心。')
         ),
-        illustrated('editor', save(
+        illustrated('editor', edit(
           1,
-          { anchor: '#target-a' },
+          { changedText: true }, '#note-text',
           t('There’s now a numbered pin at Target A. Its <b>Private note</b> box is open on the right. What would you like to say here? One opening line is “Today I’ll show you the forecast.”', '靶心 A 上现在有了一个编号标记。右边打开了它的<b>私有批注</b>框。讲到这里时，你想说什么？开场白可以是“今天我来介绍天气预报”。'),
-          t('Type your opening line in the box, then click <b>Save note</b>.', '在框里输入你的开场白，然后点击<b>保存批注</b>。')
+          t('Type your opening line. It saves automatically as you write.', '在框里输入你的开场白。文字会自动保存。')
         )),
         step(
-          'cancel',
+          'collapse',
           { n: 1 },
           'row1',
           t('Your sentence is saved. The writing box is still open and takes up part of the sidebar. For now, you only need its heading.', '句子已经保存了。输入框还开着，占了一部分侧栏。现在只需要留着批注标题。'),
@@ -99,30 +98,13 @@ export function lessonBook(lang) {
           t('Pin 1 is now at Target B, with the same words. Suppose you want it back at A. This time you can choose its spot with two clicks.', '标记 1 现在到了靶心 B，里面的文字还是原来的。假设你想把它放回 A。这次可以用两次点击来选位置。'),
           t('In Note 1, click <b>Place again</b>, then click <b>Target A</b>.', '在批注 1 中点击<b>重新放置</b>，再点击<b>靶心 A</b>。')
         ),
-        save(
-          1,
-          { anchor: '#target-a' },
-          t('Pin 1 is back at Target A. This is the spot you want to keep.', '标记 1 回到了靶心 A。这就是你想保留的位置。'),
-          t('Click <b>Save note</b>.', '点击<b>保存批注</b>。')
+        step('resize', { n: 1 }, '.resize-bubble',
+          t('Pin 1 is back at Target A. The box beside it shows how your words will look during the talk.', '标记 1 回到了靶心 A。旁边的批注框会显示演讲时看到的文字。'),
+          t('Drag the striped corner of the note box, or focus it and press an arrow key.', '拖动批注框带斜纹的角，或选中它并按方向键。')
         ),
-        step(
-          'cancel',
-          { n: 1, dirty: true },
-          '#cancel-note',
-          t('Suppose you try a new word and then decide you liked your saved sentence better. You can practice that with a small edit.', '假设你换了个词，又觉得刚才保存的说法更好。可以改一个字来试试。'),
-          t('Add a word to <b>Private note</b>, then click <b>Cancel</b> below it.', '在<b>私有批注</b>里加一个字，然后点击下方的<b>取消</b>。')
-        ),
-        open(
-          1,
-          t('The writing box is closed. Did the extra word become part of your saved sentence? You can check in Note 1.', '输入框已经关闭。刚加的字有没有保留下来？批注 1 里可以看到答案。'),
-          t('Click the <b>Note 1</b> heading.', '点击<b>批注 1</b>的标题。')
-        ),
-        step(
-          'cancel',
-          { n: 1, dirty: true },
-          'row1',
-          t('The saved sentence is back without the extra word. There’s another way to cancel an edit using the open note heading or its pin. This time you’ll use the heading.', '保存的原句又出现了，刚加的字不在里面。通过已展开的批注标题或页面上的标记，也可以取消修改。这次试试用标题。'),
-          t('Type another word, then click the open <b>Note 1</b> heading again.', '再输入一个字，然后再次点击已展开的<b>批注 1</b>标题。')
+        step('collapse', { n: 1 }, 'row1',
+          t('The box size is saved with this note. You can still change the words in the sidebar.', '框的大小已随批注保存。你仍然可以在侧栏中修改文字。'),
+          t('Click the open <b>Note 1</b> heading to fold it away.', '点击已展开的<b>批注 1</b>标题将其收起。')
         ),
         step(
           'sidebar',
@@ -181,7 +163,7 @@ export function lessonBook(lang) {
         ),
         illustrated('operation', addOp(
           1,
-          t('Operation 1 now names <b>Show forecast</b>. Its action is already <b>Expand note</b>. You also need a rule for when you finish talking about the forecast.', '操作 1 里已经有了<b>显示预报</b>，动作是<b>展开批注</b>。讲完预报时，还需要一条收起批注的规则。'),
+          t('Operation 1 now names <b>Show forecast</b>. Its action is already <b>Expand</b>. You also need a rule for when you finish talking about the forecast.', '操作 1 里已经有了<b>显示预报</b>，动作是<b>展开</b>。讲完预报时，还需要一条收起批注的规则。'),
           t('Click <b>Add operation</b> again.', '再次点击<b>添加操作</b>。')
         )),
         capture(
@@ -191,11 +173,11 @@ export function lessonBook(lang) {
           t('Operation 2 is ready for its own button. For the end of this part of your talk, you need <b>Hide forecast</b>.', '现在可以给操作 2 选按钮了。讲完这一部分时，你要用的是<b>隐藏预报</b>。'),
           t('In <b>Operation 2</b>, click <b>Pick on page</b>, then click <b>Hide forecast</b>.', '在<b>操作 2</b>中点击<b>在页面上选择</b>，再点击<b>隐藏预报</b>。')
         ),
-        save(
+        edit(
           1,
-          { recipe: 'buttons' },
-          t('Operation 2 now names <b>Hide forecast</b>. Its action still says <b>Expand note</b>. For this button, you want to fold your words away.', '操作 2 已经选好了<b>隐藏预报</b>，动作还是<b>展开批注</b>。这次你想把文字收起来。'),
-          t('In Operation 2, set <b>Action</b> to <b>Collapse note</b>, then click <b>Save note</b>.', '在操作 2 中把<b>动作</b>设为<b>收起批注</b>，然后点击<b>保存批注</b>。')
+          { recipe: 'buttons' }, '.operation:last-child .state-switch',
+          t('Operation 2 now names <b>Hide forecast</b>. Its action still says <b>Expand</b>. For this button, you want to fold your words away.', '操作 2 已经选好了<b>隐藏预报</b>，动作还是<b>展开</b>。这次你想把文字收起来。'),
+          t('In Operation 2, set <b>Action</b> to <b>Collapse</b>.', '在操作 2 中把<b>动作</b>设为<b>收起</b>。')
         ),
         start,
         returnToPresenter,
@@ -247,7 +229,7 @@ export function lessonBook(lang) {
           0,
           'input',
           { selector: '#temp', value: '24' },
-          t('The temperature now reads 24 °C. This is the value you want to keep for the first rule. Its note action is already <b>Expand note</b>.', '温度现在是 24 °C。这是第一条规则要记住的数值，批注动作已经是<b>展开批注</b>。'),
+          t('The temperature now reads 24 °C. This is the value you want to keep for the first rule. Its note action is already <b>Expand</b>.', '温度现在是 24 °C。这是第一条规则要记住的数值，批注动作已经是<b>展开</b>。'),
           t('Click <b>Use this setting</b>.', '点击<b>使用此设置</b>。')
         ),
         step(
@@ -272,7 +254,7 @@ export function lessonBook(lang) {
         addOp(
           2,
           t('Operation 2 now has the letter k. You want that key for closing the note. You also need a third rule for the Friday forecast.', '操作 2 已经记下了字母 k。你想用这个键收起批注，还需要第三条规则来讲星期五的预报。'),
-          t('Set the key’s <b>Action</b> to <b>Collapse note</b>, then click <b>Add operation</b>.', '把按键的<b>动作</b>设为<b>收起批注</b>，然后点击<b>添加操作</b>。')
+          t('Set the key’s <b>Action</b> to <b>Collapse</b>, then click <b>Add operation</b>.', '把按键的<b>动作</b>设为<b>收起</b>，然后点击<b>添加操作</b>。')
         ),
         pick(
           2,
@@ -304,20 +286,13 @@ export function lessonBook(lang) {
           { n: 1, i: 3, value: 'Enter' },
           '.operation:last-child [name=trigger]',
           t('You can also choose a key from a list. This spare rule will use Enter.', '按键也可以从列表中选择。这条备用规则用的是回车键。'),
-          t('Choose the <b>Press a key</b> trigger, then select <b>Enter</b> under <b>Or choose a key</b>.', '选择<b>按下一个键</b>作为触发条件，然后在<b>或选择按键</b>中选择<b>回车</b>。')
+          t('Choose the <b>Press a key</b> trigger, then select <b>Enter</b> from the <b>Or choose a key</b> menu.', '选择<b>按下一个键</b>作为触发条件，然后在<b>或选择按键</b>中选择<b>回车</b>。')
         ),
-        step(
-          'remove-op',
-          { n: 1, i: 3 },
+        edit(
+          1, { recipe: 'controls' },
           '.operation:last-child .remove-op',
-          t('Operation 4 now has the Enter key. It was just for practice. Each operation has its own ×, so the number beside it matters.', '操作 4 已经选了回车键。它只是用来练习的。每项操作都有自己的 ×，所以要分清旁边的编号。'),
-          t('Click the × in <b>Operation 4</b>.', '点击<b>操作 4</b>里的 ×。')
-        ),
-        save(
-          1,
-          { recipe: 'controls' },
-          t('The spare rule is gone. Three remain: 24 °C and the Friday scroll are set to expand the note, and k is set to collapse it.', '备用规则已经删除，还剩三条：24 °C 和滚动到星期五的动作都是展开批注，k 对应的是收起批注。'),
-          t('Click <b>Save note</b>.', '点击<b>保存批注</b>。')
+          t('Operation 4 now has the Enter key. This rule was just for practice.', '操作 4 已经选了回车键。这条规则只是用来练习的。'),
+          t('Click the red × beside <b>Operation 4</b>.', '点击<b>操作 4</b>旁的红色 ×。')
         ),
         start,
         returnToPresenter,
@@ -361,12 +336,6 @@ export function lessonBook(lang) {
           t('The old spot is gone. Giving the same note a new spot lets you keep the words you wrote.', '原来的位置已经没有了。给批注换个位置，写好的话就能继续用。'),
           t('Click <b>Place again</b>, then click <b>Target A</b>.', '点击<b>重新放置</b>，再点击<b>靶心 A</b>。')
         )),
-        save(
-          1,
-          { anchor: '#target-a' },
-          t('Pin 1 is visible again at Target A, and your words are still in its box. This is the spot you want to keep.', '靶心 A 上又能看到标记 1 了，框里的文字也还在。这就是你要保留的位置。'),
-          t('Click <b>Save note</b>.', '点击<b>保存批注</b>。')
-        ),
         open(
           2,
           t('Note 1 has its new spot. Note 2 still has a red warning, even though its pin is on the page. What does its warning say?', '批注 1 的新位置已经保存了。批注 2 的标记明明在页面上，却还有红色警告。警告里写了什么？'),
@@ -379,10 +348,6 @@ export function lessonBook(lang) {
         step('capture', { n: 2, i: 0, selector: '#show' }, '',
           t('The replacement button on this page is called Show forecast.', '这个页面上的新按钮叫作“显示预报”。'),
           t('Click <b>Show forecast</b>.', '点击<b>显示预报</b>。')
-        ),
-        save(2, { recipe: 'repair-button' },
-          t('The operation now has the name of the new button. Saving keeps that change with Note 2.', '操作里已经显示了新按钮的名称。保存后，这次修改就会保留在批注 2 中。'),
-          t('In the sidebar, click <b>Save note</b>.', '点击侧栏中的<b>保存批注</b>。')
         ),
         open(
           3,
@@ -400,10 +365,6 @@ export function lessonBook(lang) {
         step('capture', { n: 3, i: 0, selector: '#temp', value: '24' }, '#use-sample',
           t('The page now reads 24 °C. This is the value you want in place of 32 °C.', '页面上的温度现在是 24 °C。你想用这个数值替换原来的 32 °C。'),
           t('Click <b>Use this setting</b>.', '点击<b>使用此设置</b>。')
-        ),
-        save(3, { recipe: 'repair-setting' },
-          t('Note 3’s operation now shows the new value. This is the last repair to keep.', '批注 3 的操作里已经有了新数值。这是要保存的最后一处修复。'),
-          t('Click <b>Save note</b>.', '点击<b>保存批注</b>。')
         ),
         open(
           1,
@@ -438,11 +399,11 @@ export function lessonBook(lang) {
           t('Now you’ll rehearse the first minute of your talk. Note 1 holds your opening words. Having them ready as soon as you start will help you greet your audience.', '现在来试讲开头的一分钟。批注 1 里写着开场白。让它在演示开始时就显示出来，你就可以直接向观众问好。'),
           t('Click pin <b>1</b>.', '点击标记 <b>1</b>。')
         ),
-        save(
+        edit(
           1,
-          { initiallyExpanded: true },
-          t('The <b>At presentation start</b> setting is set to <b>Collapsed</b>. For your greeting, you want Note 1’s words ready to read. Note 2 can stay folded away.', '<b>演示开始时</b>当前设为<b>收起</b>。开场问好时，你希望能直接读到批注 1。批注 2 可以先收起来。'),
-          t('For Note 1, set <b>At presentation start</b> to <b>Expanded</b>, then click <b>Save note</b>.', '把批注 1 的<b>演示开始时</b>设为<b>展开</b>，然后点击<b>保存批注</b>。')
+          { initiallyExpanded: true }, '[name=initial]',
+          t('The <b>At start</b> setting is set to <b>Collapsed</b>. For your greeting, you want Note 1’s words ready to read. Note 2 can stay folded away.', '<b>开始时</b>当前设为<b>收起</b>。开场问好时，你希望能直接读到批注 1。批注 2 可以先收起来。'),
+          t('For Note 1, set <b>At start</b> to <b>Expanded</b>.', '把批注 1 的<b>开始时</b>设为<b>展开</b>。')
         ),
         start,
         illustrated('windows', read(
@@ -492,11 +453,11 @@ export function lessonBook(lang) {
           t('Inside <b>Five-day forecast</b>, scroll to the bottom.', '在<b>五日预报</b>框中滚动到底部。')
         ),
         end(t('The audience view followed your scroll to Friday. In your presenter view, Note 1 folded away. You’ve reached the end of the weather report.', '观众视图跟着你滚到了星期五，演讲者视图里的批注 1 也收起来了。这次天气播报已经讲完了。')),
-        save(
+        edit(
           1,
-          { changedText: true },
+          { changedText: true }, '#note-text',
           t('The audience window has closed. <b>Add note</b> is back at the top of your window. You’re editing again, so this is a good time to change a line for your next talk.', '观众窗口已经关闭，你的窗口顶部又出现了<b>添加批注</b>。现在回到了编辑模式，可以为下次演讲改一句话。'),
-          t('Open Note 1 if its box is closed, add a word to your speech, then click <b>Save note</b>.', '如果输入框已关闭，先打开批注 1，在演讲词里加一个字，然后点击<b>保存批注</b>。')
+          t('Open Note 1 if its box is closed, add a word to your speech.', '如果输入框已关闭，先打开批注 1，在演讲词里加一个字。')
         )
       ]
     },

@@ -13,7 +13,7 @@ export function tutorialPicture(kind, lang) {
   const t = (en, zh) => (lang === 'zh-CN' ? zh : en);
   if (!kind) return '';
   if (kind === 'editor')
-    return `<figure class="tutorial-figure"><div class="editor-map"><div class="map-toolbar">PresenTwin <strong>＋ ${t('Add note', '添加批注')}</strong></div><div class="map-page">◎　${t('Target A', '靶心 A')}<span>①</span></div><div class="map-sidebar"><b>${t('Presenter notes', '演讲者批注')}</b><small>${t('Private note', '私有批注')}</small><span>${t('My speech…', '我的演讲词……')}</span><b>${t('Save note', '保存批注')}</b></div></div><figcaption>${t('The pin marks a spot on the page. The panel on the right holds your speech.', '标记指出页面上的位置。右侧的面板里是你的演讲词。')}</figcaption></figure>`;
+    return `<figure class="tutorial-figure"><div class="editor-map"><div class="map-toolbar">PresenTwin <strong>＋ ${t('Add note', '添加批注')}</strong></div><div class="map-page">◎　${t('Target A', '靶心 A')}<span>①</span></div><div class="map-sidebar"><b>${t('Presenter notes', '演讲者批注')}</b><small>${t('Private note', '私有批注')}</small><span>${t('My speech…', '我的演讲词……')}</span></div></div><figcaption>${t('The pin marks a spot on the page. The panel on the right holds your speech.', '标记指出页面上的位置。右侧的面板里是你的演讲词。')}</figcaption></figure>`;
   const displays = kind === 'displays';
   return `<figure class="tutorial-figure"><div class="window-pair"><div>${tutorialThumbnail('presenter', lang)}<b>${displays ? t('Laptop · presenter', '笔记本 · 演讲者') : t('Presenter window', '演讲者窗口')}</b></div><div>${tutorialThumbnail('audience', lang)}<b>${displays ? t('Room screen · audience', '投影屏幕 · 观众') : t('Audience window', '观众窗口')}</b></div></div><figcaption>${displays ? t('With Extend, each screen can hold a different window. The audience window belongs on the room screen.', '扩展模式下，两块屏幕可放不同窗口。观众窗口在大屏幕上。') : t('Your presenter window has a numbered pin. The audience window has just the weather page.', '你的窗口有编号标记。观众窗口中只有天气页面。')}</figcaption></figure>`;
 }
@@ -121,6 +121,6 @@ export function tutorialManual(book, lang, standalone = false, images = {}) {
           }<p>${l.finished}</p>${l.sources ? '<p>' + l.sources.map(([k, u]) => '<a href="' + u + '" target="_blank" rel="noreferrer">' + k + '</a>').join(' · ') + '</p>' : ''}</section>`
       )
       .join('') +
-    `<section class="doc-section"><h2>${t('If the audience window does not open', '如果观众窗口没有打开')}</h2><p>${t('PresenTwin may ask you to finish an open note before presenting. Choose Save note or Cancel, then click Present again.', 'PresenTwin 可能会提示你先完成当前批注。点击“保存批注”或“取消”，再点击“开始演示”。')}</p><p>${t('A blocked pop-up icon beside the address bar means your browser stopped the audience window from opening. Click that icon, allow pop-ups for this page, then click Present again.', '如果地址栏旁出现弹窗拦截图标，说明浏览器拦住了观众窗口。点击该图标，允许此页面弹出窗口，再点击“开始演示”。')}</p></section></section>`
+    `<section class="doc-section"><h2>${t('If the audience window does not open', '如果观众窗口没有打开')}</h2><p>${t('A blocked pop-up icon beside the address bar means your browser stopped the audience window from opening. Click that icon, allow pop-ups for this page, then click Present again.', '如果地址栏旁出现弹窗拦截图标，说明浏览器拦住了观众窗口。点击该图标，允许此页面弹出窗口，再点击“开始演示”。')}</p></section></section>`
   );
 }

@@ -73,7 +73,7 @@ function tutorialSteps() {
   return chapter.steps || [...chapter.before, ...chapter.routes[tutorial.route], ...chapter.after];
 }
 function noteNumber(id) {
-  return tutorial && selected && id ? overlayNotes().findIndex((n) => n.id === id) + 1 : 0;
+  return tutorial && selected && id ? selected.notes.findIndex((n) => n.id === id) + 1 : 0;
 }
 function recipeMatches(name, ops) {
   const has = (i, trigger, selector, value, action) => {
@@ -87,8 +87,6 @@ function recipeMatches(name, ops) {
   };
   const show = has(0, 'click', '#show', '', 'expand');
   const warm = has(0, 'input', '#temp', '24', 'expand');
-  if (name === 'repair-button') return show;
-  if (name === 'repair-setting') return warm;
   if (name === 'buttons')
     return show && has(1, 'click', '#hide', '', 'collapse') && ops.length === 2;
   return (
@@ -115,10 +113,10 @@ function tutorialEvent(event, facts = {}) {
     let retry;
     if (current.match.recipe === 'controls') {
       hint = L('Temperature 24 should open the note. The letter k should close it. Friday at the bottom should open it.', '温度 24 应展开批注，字母 k 应收起批注，滚动到底部的星期五应展开批注。');
-      retry = L('Correct the operation that differs, then click Save note again.', '改好不符的操作，再点击“保存批注”。');
+      retry = L('Adjust the operation that differs.', '调整不符的操作。');
     } else if (current.match.recipe === 'buttons') {
       hint = L('Show forecast should expand the note. Hide forecast should collapse it.', '“显示预报”应展开批注，“隐藏预报”应收起批注。');
-      retry = L('Correct the action that differs, then click Save note again.', '改好不符的动作，再点击“保存批注”。');
+      retry = L('Adjust the action that differs.', '调整不符的动作。');
     } else if (event === 'place') {
       const target = current.match.anchor === '#target-a' ? L('Target A', '靶心 A') : L('Target B', '靶心 B');
       hint = L('The pin landed outside the target. You can still move it.', '标记落在靶心外面了，还可以移动。');
@@ -235,21 +233,8 @@ function drawCoach() {
         );
       return launchLesson(tutorial.index);
     }
-    if (action === 'menu' || action === 'next') {
-      const leave = () =>
-        action === 'menu' ? showTutorialMenu() : launchLesson(tutorial.index + 1);
-      if (selected && edited.size)
-        return confirmAction(
-          L('Leave this lesson?', '离开本课？'),
-          L(
-            'Leaving this lesson clears its practice notes.',
-            '离开本课将清除本次的练习批注。'
-          ),
-          L('Discard changes', '放弃更改'),
-          leave
-        );
-      return leave();
-    }
+    if (action === 'menu') return showTutorialMenu();
+    if (action === 'next') return launchLesson(tutorial.index + 1);
     if (action !== 'back' && action !== 'skip') return;
     tutorial.step += action === 'back' ? -1 : 1;
     tutorial.feedback = '';

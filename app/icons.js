@@ -13,6 +13,7 @@ const ICONS = {
   file: '<path d="M5 2h9l5 5v15H5zM14 2v6h5"/><path d="m10 11-3 3 3 3m4-6 3 3-3 3"/>',
   terminal: '<path d="m4 7 5 5-5 5m7 1h8"/>',
   back: '<path d="m14 5-7 7 7 7"/>',
+  resize: '<path d="M5 19 19 5M12 19l7-7"/>',
   close: '<path d="m5 5 14 14m0-14L5 19"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',
   screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/>',

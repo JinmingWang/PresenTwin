@@ -1,0 +1,16 @@
+[
+  {
+    "id": "quadratic-formula",
+    "title": "The quadratic formula",
+    "description": "Explore a moving parabola, derive the quadratic formula, and solve two classroom challenges.",
+    "source": "examples/QuadraticFormula.html",
+    "annotationPath": "annotations/quadratic-formula.json"
+  },
+  {
+    "id": "quadratic-formula-zh",
+    "title": "一元二次方程求根公式",
+    "description": "从图像变化出发，认识二次函数的三种形式，推导求根公式，再用两道例题检验理解。",
+    "source": "examples/QuadraticFormula.zh-CN.html",
+    "annotationPath": "annotations/quadratic-formula-zh.json"
+  }
+]

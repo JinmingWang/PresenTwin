@@ -1,176 +1,667 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The quadratic formula</title>
-<meta name="description" content="Solve a quadratic equation and see how its roots appear on a parabola.">
-<style>
-:root { color-scheme:light; --ink:#1c352e; --muted:#4f665e; --teal:#075e51; --paper:#faf9f4; --line:#bfcfc3; --axis:#647970; --rust:#973d26; }
-* { box-sizing:border-box }
-body { margin:0; color:var(--ink); background:var(--paper); font:1rem/1.5 'Source Sans 3',system-ui,sans-serif }
-main { margin:auto; max-width:78rem; padding:clamp(16px,3.5vw,52px) }
-header { border-bottom:2px solid var(--teal); padding-bottom:14px }
-h1,h2,.math { font-family:'STIX Two Text',Georgia,serif; font-weight:normal }
-h1 { font-size:clamp(2rem,4.2vw,3.6rem); letter-spacing:-.045em; margin:0 0 .35em; line-height:1.1 }
-nav { display:flex; gap:6px; flex-wrap:wrap }
-button,input { font:inherit; color:var(--ink); cursor:pointer }
-button { border:1px solid var(--line); border-radius:5px; background:transparent; padding:6px 16px }
-button[aria-current=step] { background:var(--teal); border-color:var(--teal); color:white }
-button:focus-visible,input:focus-visible { outline:3px solid var(--rust); outline-offset:3px }
-.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(20px,4vw,64px); align-items:start; margin-top:clamp(20px,4vh,48px) }
-h2 { font-size:clamp(1.7rem,3vw,2.7rem); line-height:1.1; margin:0 0 .45em; letter-spacing:-.03em }
-p { margin:.6em 0; max-width:48ch }
-.math { font-size:clamp(1.6rem,3.8vw,3.4rem); color:var(--teal); margin:.42em 0; line-height:1.25 }
-.fraction { display:inline-flex; vertical-align:middle; flex-direction:column; align-items:stretch; text-align:center; font-size:.78em }
-.fraction > span:first-child { border-bottom:1.5px solid; padding:0 .18em .08em }
-.values { display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none }
-.values li { background:#e8efe7; padding:5px 12px; border-radius:3px }
-figure { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff }
-figcaption { padding:8px 16px; font:1.2rem Georgia,serif; border-bottom:1px solid var(--line) }
-svg { display:block; width:100%; max-height:50vh; min-height:180px }
-input[type=range] { width:min(14rem,55vw); accent-color:var(--teal) }
-.constant-control { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:.8em 0 }
-.constant-control output { font-variant-numeric:tabular-nums; font-weight:700 }
-.formula-next { margin:.4em 0; color:var(--teal) }
-[hidden] { display:none !important }
-@media(max-width:620px) { .layout { grid-template-columns:1fr; gap:16px } svg { max-height:35vh } button { padding:5px 12px } }
-</style>
-</head>
-<body>
-<main>
-<header>
-<h1>The quadratic formula</h1>
-<nav aria-label="Lesson pages">
-  <button id="equation" aria-current="step" aria-controls="equation-page">Equation</button>
-  <button id="formula" aria-controls="formula-page">Formula</button>
-  <button id="roots" aria-controls="roots-page">Roots</button>
-</nav>
-</header>
-<div class="layout">
-<div>
-<section id="equation-page">
-  <h2>Read the coefficients</h2>
-  <p>A quadratic equation has the form <i>ax² + bx + c = 0</i>, with <i>a ≠ 0</i>.</p>
-  <div id="example-equation" class="math">x² − 4x + 3 = 0</div>
-  <ul class="values" aria-label="Coefficients"><li>a = 1</li><li>b = −4</li><li>c = <span id="constant">3</span></li></ul>
-  <p>Which values of <i>x</i> make the left side zero? On the graph, look for points where the curve meets the horizontal axis.</p>
-</section>
-<section id="formula-page" hidden>
-  <h2>Substitute into the formula</h2>
-  <div class="math" aria-label="x equals negative b plus or minus the square root of the discriminant, all divided by two a">
-    x = <span class="fraction"><span>−b ± √Δ</span><span>2a</span></span>
-  </div>
-  <button class="formula-next" id="reveal-delta" aria-controls="delta-step">Calculate Δ →</button>
-  <div id="delta-step" hidden>
-    <p>The discriminant is the number under the square root.</p>
-    <p id="discriminant">Δ = b² − 4ac = (−4)² − 4(1)(3) = 4</p>
-    <button class="formula-next" id="reveal-substitution" hidden aria-controls="substitution-step">Substitute Δ →</button>
-  </div>
-  <div id="substitution-step" hidden>
-    <p>Put the discriminant into the formula.</p>
-    <div class="math" id="substituted-formula">x = <span class="fraction"><span>4 ± √<span id="radicand">4</span></span><span>2</span></span></div>
-  </div>
-</section>
-<section id="roots-page" hidden>
-  <h2>Find the real roots</h2>
-  <div id="solution" class="math"></div>
-  <p id="calculation"></p>
-  <div class="constant-control">
-    <label for="choose-c">Constant <i>c</i></label>
-    <input id="choose-c" type="range" min="3" max="5" step="1" value="3">
-    <output for="choose-c" id="c-value">3</output>
-  </div>
-  <p id="two-roots">A positive discriminant gives two real roots. The curve crosses the x-axis twice.</p>
-  <p id="double-root" hidden>A zero discriminant gives a repeated root. The curve touches the x-axis at its lowest point.</p>
-  <p id="no-roots" hidden>A negative discriminant gives no real roots. The curve stays above the x-axis.</p>
-</section>
-</div>
-<figure>
-  <figcaption id="graph-label">y = x² − 4x + 3</figcaption>
-  <svg viewBox="0 0 420 280" role="img" aria-labelledby="graph-label graph-description">
-    <desc id="graph-description"></desc>
-    <defs><pattern id="grid" x="74" y="28" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M56 0 H0 V28" fill="none" stroke="#cfded3" stroke-width="1"/></pattern>
-      <clipPath id="plot"><rect x="18" y="8" width="388" height="252"/></clipPath></defs>
-    <rect x="18" y="8" width="388" height="252" fill="url(#grid)"/>
-    <path d="M18 196 H406 M74 260 V8" stroke="#647970" fill="none" stroke-width="1.5"/>
-    <g fill="#475f54" font-family="system-ui,sans-serif" font-size="12">
-      <text x="64" y="212">0</text><text x="127" y="213">1</text><text x="183" y="213">2</text><text x="239" y="213">3</text><text x="295" y="213">4</text>
-      <text x="60" y="143">2</text><text x="60" y="87">4</text>
-      <text x="408" y="199">x</text><text x="58" y="15">y</text>
-    </g>
-    <path id="parabola" clip-path="url(#plot)" fill="none" stroke="#075e51" stroke-width="3.5"/>
-    <g id="intercepts" fill="#973d26" stroke="white" stroke-width="2"></g>
-  </svg>
-</figure>
-</div>
-</main>
-<script>
-const byId = id => document.getElementById(id);
-const pages = ['equation','formula','roots'];
-let page = 'equation';
-function update() {
-  const c = Number(byId('choose-c').value);
-  const delta = 16 - 4*c;
-  const realRoots = delta < 0 ? [] : delta === 0 ? [2] : [2 - Math.sqrt(delta)/2, 2 + Math.sqrt(delta)/2];
-  const polynomial = 'x² − 4x + ' + c;
-  const outcomes = ['no-roots', 'double-root', 'two-roots'];
-  for (const id of outcomes) byId(id).hidden = id !== outcomes[realRoots.length];
-  byId('constant').textContent = c;
-  byId('c-value').value = c;
-  byId('example-equation').textContent = polynomial + ' = 0';
-  byId('graph-label').textContent = 'y = ' + polynomial;
-  byId('graph-description').textContent = byId(outcomes[realRoots.length]).textContent;
-  byId('discriminant').textContent = 'Δ = b² − 4ac = (−4)² − 4(1)(' + c + ') = ' + String(delta).replace('-', '−');
-  byId('radicand').textContent = delta < 0 ? '(−4)' : delta;
-  byId('solution').textContent = realRoots.length ? 'x = ' + realRoots.join(' or x = ') : 'No real roots';
-  byId('calculation').textContent = delta > 0 ? '(4 − 2) / 2 = 1 and (4 + 2) / 2 = 3.'
-    : delta === 0 ? 'Both choices give (4 ± 0) / 2 = 2.' : 'The formula calls for √(−4), which has no real value.';
-  // One x unit is 56 pixels and one y unit is 28 pixels. This quadratic
-  // Bézier traces y = (x − 2)² + c − 4 exactly from x = −1 to x = 5.
-  const endY = 196 - 28*(c+5);
-  byId('parabola').setAttribute('d', 'M18 ' + endY + ' Q186 ' + (endY+504) + ' 354 ' + endY);
-  byId('intercepts').replaceChildren();
-  if (page === 'roots') {
-    for (const root of realRoots) {
-      const point = document.createElementNS('http://www.w3.org/2000/svg','circle');
-      point.setAttribute('cx',74 + 56*root);
-      point.setAttribute('cy',196);
-      point.setAttribute('r',6);
-      byId('intercepts').append(point);
-    }
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The quadratic formula</title><style>:root {
+  color-scheme: light;
+  --ink: #182e32;
+  --quiet: #435e63;
+  --line: #bed0ce;
+  --paper: #f4f7f3;
+  --teal: #00685f;
+  --rust: #ad4927;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    clamp(15px, 1.35vw, 20px)/1.55 'Source Sans 3',
+    system-ui,
+    sans-serif;
+}
+main {
+  max-width: 1460px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 48px);
+}
+header {
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: clamp(14px, 3vh, 30px);
+}
+h1,
+h2,
+.math,
+figcaption strong {
+  font-family: 'STIX Two Text', Georgia, 'Songti SC', serif;
+  font-weight: 500;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 56px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  margin: 0 0 0.38em;
+}
+h2 {
+  font-size: clamp(24px, 3vw, 43px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+nav,
+.steps,
+.motion {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+nav {
+  gap: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 5px 11px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:hover:enabled {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--rust);
+  outline-offset: 2px;
+}
+nav button {
+  background: transparent;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+  padding: 0.45em 0.75em;
+}
+nav button[aria-current] {
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 700;
+}
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 50px);
+}
+figure {
+  margin: 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+figcaption,
+.readout {
+  padding: 0.6em 1em;
+}
+figcaption {
+  display: flex;
+  gap: 0.25em 1em;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+}
+figcaption strong {
+  font-size: 1.25em;
+  color: var(--ink);
+}
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#curve,
+#ghost {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+#ghost {
+  stroke: #768e8e;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.readout {
+  border-top: 1px solid var(--line);
+  background: #e9f1ee;
+  min-height: 2.65em;
+  font-variant-numeric: tabular-nums;
+  color: #173f40;
+}
+article p {
+  margin: 0.6em 0;
+  color: var(--quiet);
+}
+.math {
+  font-size: clamp(21px, 2.3vw, 34px);
+  color: var(--teal);
+  line-height: 1.5;
+  border-left: 3px solid #e2a16f;
+  padding-left: 0.55em;
+  margin: 0.6em 0;
+  overflow-wrap: anywhere;
+}
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  vertical-align: middle;
+  text-align: center;
+  font-size: 0.84em;
+  line-height: 1.2;
+}
+.frac > span:first-child {
+  border-bottom: 1px solid;
+  padding: 0 0.12em;
+}
+.experiment {
+  border-top: 1px solid var(--line);
+  padding-top: 0.55em;
+}
+label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+output {
+  color: var(--teal);
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+input[type='range'] {
+  width: 100%;
+  margin: 6px 0;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+.motion {
+  margin: 0.25em 0 0.5em;
+}
+.steps {
+  border-top: 1px solid var(--line);
+  padding-top: 0.7em;
+  margin-top: 0.9em;
+}
+.next {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: white;
+}
+.next:hover:enabled {
+  background: #004d48;
+  color: white;
+}
+#delta-reading {
+  font-weight: 600;
+  color: var(--teal);
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 650px) {
+  .spread {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  nav button {
+    padding: 0.35em 0.48em;
+  }
+  main {
+    padding: 12px;
+  }
+  #plot {
+    max-height: 32vh;
+  }
+  figcaption,
+  .readout {
+    padding: 0.35em 0.7em;
   }
 }
-function showFormulaStep(step) {
-  byId('reveal-delta').hidden = step !== 0;
-  byId('delta-step').hidden = step < 1;
-  byId('reveal-substitution').hidden = step !== 1;
-  byId('substitution-step').hidden = step < 2;
+</style></head><body><main>
+<header><h1>The quadratic formula</h1><nav aria-label="Chapters"><button id="equation" data-chapter="equation">Introduction</button><button id="coefficients" data-chapter="coefficients">Coefficients</button><button id="forms" data-chapter="forms">Three forms</button><button id="roots" data-chapter="roots">Roots</button><button id="formula" data-chapter="formula">Formulas</button><button id="questions" data-chapter="questions">Questions</button></nav></header>
+<div class="spread"><figure>
+<figcaption><span id="caption-point" hidden>A point on the curve</span><span id="caption-opening" hidden>Opening and width</span><span id="caption-lift" hidden>Vertical translation</span><span id="caption-tilt" hidden>Vertex and vertical intercept</span><span id="caption-standard" hidden>Standard form</span><span id="caption-vertex" hidden>Vertex form</span><span id="caption-factor" hidden>Factored form</span><span id="caption-two" hidden>Two crossings</span><span id="caption-double" hidden>One point of contact</span><span id="caption-none" hidden>Above the axis</span><span id="caption-square" hidden>Completing the square</span><span id="caption-complete" hidden>The completed square</span><span id="caption-vertex-rule" hidden>Vertex coordinates</span><span id="caption-square-rule" hidden>A square equals the discriminant</span><span id="caption-formula-rule" hidden>The quadratic formula</span><span id="caption-viete" hidden>Sum, product and midpoint</span><span id="caption-exercise" hidden>Question 1 · Equation</span><span id="caption-exercise-delta" hidden>Calculate the discriminant</span><span id="caption-exercise-roots" hidden>Solutions on the axis</span><span id="caption-exercise-check" hidden>Check by coefficients</span><span id="caption-flight" hidden>Question 2 · Flight</span><span id="caption-flight-result" hidden>Peak and landing</span><strong id="equation-label"></strong></figcaption>
+<svg id="plot" viewBox="0 0 600 372" role="img" aria-labelledby="equation-label plot-description"><desc id="plot-description"></desc>
+<defs><clipPath id="plot-clip"><rect x="42" y="18" width="537" height="318"/></clipPath><pattern id="corner-hatch" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10L10 0" stroke="#743f2c" stroke-width="1.5"/></pattern></defs><g id="graph-layers"><g id="grid"></g>
+<g clip-path="url(#plot-clip)"><path id="ghost"/><path id="curve"/><g id="marks"></g></g></g>
+<g id="area-model" hidden font-family="system-ui,sans-serif" font-size="17">
+  <rect x="155" y="50" width="230" height="230" fill="#fbfaf4" stroke="#476b62" stroke-width="2"/>
+  <rect x="155" y="50" width="138" height="138" fill="#d4eadd"/>
+  <path d="M155 188h230 M293 50v230" stroke="#476b62" stroke-dasharray="5 4"/>
+  <text x="269" y="36" text-anchor="middle">x = 5</text>
+  <text x="215" y="125" text-anchor="middle" id="square-label">?</text>
+  <g id="lower-strip"><rect x="155" y="188" width="230" height="92" fill="#dea274" fill-opacity=".62" stroke="#97623f"/><text x="220" y="248" text-anchor="middle">2x</text></g>
+  <g id="right-strip"><rect x="293" y="50" width="92" height="230" fill="#75aac0" fill-opacity=".58" stroke="#4c8198"/><text x="339" y="127" text-anchor="middle">2x</text></g>
+  <g id="overlap"><rect x="293" y="188" width="92" height="92" fill="url(#corner-hatch)" stroke="#743f2c"/><text x="339" y="241" text-anchor="middle" paint-order="stroke" stroke="#faf9f4" stroke-width="5">2 × 2</text></g>
+  <path d="M141 188h-9v92h9" fill="none" stroke="#476b62"/><text x="122" y="240" text-anchor="end">2</text>
+</g></svg>
+<div class="readout" id="readout"></div></figure>
+<article><section id="scene-point" data-section="equation" hidden>
+<h2>What makes the height zero?</h2><p>Follow a point from the vertical axis to the horizontal axis. Read its coordinates along the way.</p><div class="math">y = x² − 4x + 3</div><div class="experiment"><label for="range-point">Point position x<output id="value-point" for="range-point">0</output></label>
+      <input type="range" id="range-point" min="0" max="1" step="0.05" value="0">
+      <div class="motion"><button data-play id="play-point">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-point" data-back aria-label="Previous step" disabled>←</button><button class="next" id="next-point" data-next>Explore the coefficients →</button></div></section><section id="scene-opening" data-section="coefficients" hidden>
+<h2>Which way will it open?</h2><p>Keep x = 1 in sight. Change a while the axes stay fixed. The dashed curve marks the starting shape.</p><div class="math">y = ax²</div><div class="experiment"><label for="range-opening">Coefficient a<output id="value-opening" for="range-opening">1</output></label>
+      <input type="range" id="range-opening" min="-2" max="2" step="0.1" value="1">
+      <div class="motion"><button data-play id="play-opening">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-opening" data-back aria-label="Previous step" >←</button><button class="next" id="next-opening" data-next>Vary c →</button></div></section><section id="scene-lift" data-section="coefficients" hidden>
+<h2>Lift the whole curve</h2><p>Keep a and b fixed. Compare the height of the vertex and the height at x = 0.</p><div class="math">y = x² − 4x + c</div><div class="experiment"><label for="range-lift">Constant c<output id="value-lift" for="range-lift">3</output></label>
+      <input type="range" id="range-lift" min="1" max="5" step="0.1" value="3">
+      <div class="motion"><button data-play id="play-lift">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-lift" data-back aria-label="Previous step" >←</button><button class="next" id="next-lift" data-next>Vary b →</button></div></section><section id="scene-tilt" data-section="coefficients" hidden>
+<h2>Follow the axis of symmetry</h2><p>Change b. Track the vertex while watching the point on the vertical axis.</p><div class="math">y = x² + bx + 3</div><div class="experiment"><label for="range-tilt">Coefficient b<output id="value-tilt" for="range-tilt">-4</output></label>
+      <input type="range" id="range-tilt" min="-5" max="-2" step="0.1" value="-4">
+      <div class="motion"><button data-play id="play-tilt">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-tilt" data-back aria-label="Previous step" >←</button><button class="next" id="next-tilt" data-next>Compare three forms →</button></div></section><section id="scene-standard" data-section="forms" hidden>
+<h2>Read the intercept</h2><p>At x = 0, the squared term and the linear term both vanish.</p><div class="math">y = x² − 4x + 3</div>
+
+<div class="steps"><button id="back-standard" data-back aria-label="Previous step" >←</button><button class="next" id="next-standard" data-next>Show vertex form →</button></div></section><section id="scene-vertex" data-section="forms" hidden>
+<h2>Fold about the vertex</h2><p>Move the two points equal distances from x = 2. Compare their heights.</p><div class="math">y = (x − 2)² − 1</div><div class="experiment"><label for="range-vertex">Distance from the axis<output id="value-vertex" for="range-vertex">0</output></label>
+      <input type="range" id="range-vertex" min="0" max="2" step="0.05" value="0">
+      <div class="motion"><button data-play id="play-vertex">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-vertex" data-back aria-label="Previous step" >←</button><button class="next" id="next-vertex" data-next>Show factored form →</button></div></section><section id="scene-factor" data-section="forms" hidden>
+<h2>Read the zeros</h2><p>A product is zero when at least one factor is zero. Each factor identifies an intercept.</p><div class="math">y = (x − 1)(x − 3)</div>
+
+<div class="steps"><button id="back-factor" data-back aria-label="Previous step" >←</button><button class="next" id="next-factor" data-next>Bring the roots together →</button></div></section><section id="scene-collision" data-section="roots" hidden>
+<h2>When do two roots meet?</h2><p>Raise c slowly. Compare the x-intercepts with the position of the vertex.</p><div class="math">y = x² − 4x + c</div><div class="experiment"><label for="range-collision">Constant c<output id="value-collision" for="range-collision">3</output></label>
+      <input type="range" id="range-collision" min="3" max="5" step="0.05" value="3">
+      <div class="motion"><button data-play id="play-collision">Play</button><button data-reset>Reset</button></div></div>
+<button id="reveal-delta" aria-expanded="false">Reveal Δ</button><p id="delta-reading" hidden></p>
+<div class="steps"><button id="back-collision" data-back aria-label="Previous step" >←</button><button class="next" id="next-collision" data-next>Derive the formula →</button></div></section><section id="scene-square" data-section="formula" hidden>
+<h2>Make a perfect square</h2><p>Half of −4 is −2. Squaring −2 supplies the missing constant.</p><div class="math">x² − 4x + 3</div>
+
+<div class="steps"><button id="back-square" data-back aria-label="Previous step" >←</button><button class="next" id="next-square" data-next>Add and subtract 4 →</button></div></section><section id="scene-complete" data-section="formula" hidden>
+<h2>Keep the expression equal</h2><p>Group the first three terms into a square. The remaining constant gives the vertex height.</p><div class="math">x² − 4x + 4 − 4 + 3<br>= (x − 2)² − 1</div><div class="experiment"><label for="range-complete">Separate the strips<output id="value-complete" for="range-complete">0</output></label>
+      <input type="range" id="range-complete" min="0" max="100" step="1" value="0">
+      <div class="motion"><button data-play id="play-complete">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-complete" data-back aria-label="Previous step" >←</button><button class="next" id="next-complete" data-next>Generalize the vertex →</button></div></section><section id="scene-vertex-rule" data-section="formula" hidden>
+<h2>Locate any vertex</h2><p>Expanding a(x − h)² + k gives a linear coefficient of −2ah. Match it to b.</p><div class="math">h = <span class="frac"><span>−b</span><span>2a</span></span> &nbsp; k = f(h)</div>
+
+<div class="steps"><button id="back-vertex-rule" data-back aria-label="Previous step" >←</button><button class="next" id="next-vertex-rule" data-next>Set y to zero →</button></div></section><section id="scene-square-rule" data-section="formula" hidden>
+<h2>Complete the square for x</h2><p>Start with ax² + bx + c = 0, where a ≠ 0. Multiply by 4a, move the constant, and add b² to both sides.</p><div class="math">4a²x² + 4abx = −4ac<br>(2ax + b)² = b² − 4ac</div>
+
+<div class="steps"><button id="back-square-rule" data-back aria-label="Previous step" >←</button><button class="next" id="next-square-rule" data-next>Take square roots →</button></div></section><section id="scene-formula-rule" data-section="formula" hidden>
+<h2>Solve for x</h2><p>For Δ ≥ 0, take both square-root branches. Subtract b and divide by 2a.</p><div class="math">Δ = b² − 4ac<br>x = <span class="frac"><span>−b ± √Δ</span><span>2a</span></span></div>
+
+<div class="steps"><button id="back-formula-rule" data-back aria-label="Previous step" >←</button><button class="next" id="next-formula-rule" data-next>Check the root relationships →</button></div></section><section id="scene-viete" data-section="formula" hidden>
+<h2>Check the roots as a pair</h2><p>Expand a(x − r₁)(x − r₂). Match the coefficient of x and the constant to the standard form.</p><div class="math">r₁ + r₂ = −b/a<br>r₁r₂ = c/a</div>
+
+<div class="steps"><button id="back-viete" data-back aria-label="Previous step" >←</button><button class="next" id="next-viete" data-next>Try the first question →</button></div></section><section id="scene-exercise" data-section="questions" hidden>
+<h2>Find both roots</h2><p>Write down a, b and c, then calculate the discriminant. Keep the sign of b.</p><div class="math">2x² − 5x + 2 = 0</div>
+
+<div class="steps"><button id="back-exercise" data-back aria-label="Previous step" >←</button><button class="next" id="next-exercise" data-next>Reveal Δ →</button></div></section><section id="scene-exercise-delta" data-section="questions" hidden>
+<h2>How many roots?</h2><p>A positive discriminant gives two distinct real roots. Substitute into the formula.</p><div class="math">Δ = (−5)² − 4(2)(2) = 9</div>
+
+<div class="steps"><button id="back-exercise-delta" data-back aria-label="Previous step" >←</button><button class="next" id="next-exercise-delta" data-next>Reveal the two roots →</button></div></section><section id="scene-exercise-roots" data-section="questions" hidden>
+<h2>Separate the two branches</h2><p>Evaluate the minus branch and the plus branch using the same denominator.</p><div class="math">x = <span class="frac"><span>5 ± 3</span><span>4</span></span><br>x₁ = ½ &nbsp; x₂ = 2</div>
+
+<div class="steps"><button id="back-exercise-roots" data-back aria-label="Previous step" >←</button><button class="next" id="next-exercise-roots" data-next>Check sum and product →</button></div></section><section id="scene-exercise-check" data-section="questions" hidden>
+<h2>Check both answers</h2><p>Compare the sum and product with the coefficients of the original equation.</p><div class="math">½ + 2 = 5/2 = −b/a<br>½ × 2 = 1 = c/a</div>
+
+<div class="steps"><button id="back-exercise-check" data-back aria-label="Previous step" >←</button><button class="next" id="next-exercise-check" data-next>Try the flight question →</button></div></section><section id="scene-flight" data-section="questions" hidden>
+<h2>How high? When does it land?</h2><p>A ball has height h in metres at time t in seconds. Follow it from launch to landing.</p><div class="math">h(t) = t(4 − t), &nbsp; 0 ≤ t ≤ 4</div><div class="experiment"><label for="range-flight">Time (s)<output id="value-flight" for="range-flight">0</output></label>
+      <input type="range" id="range-flight" min="0" max="4" step="0.05" value="0">
+      <div class="motion"><button data-play id="play-flight">Play</button><button data-reset>Reset</button></div></div>
+
+<div class="steps"><button id="back-flight" data-back aria-label="Previous step" >←</button><button class="next" id="next-flight" data-next>Explain both answers →</button></div></section><section id="scene-flight-result" data-section="questions" hidden>
+<h2>Two questions, two features</h2><p>The vertex gives the maximum height. The later zero gives the landing time.</p><div class="math">h(2) = 4 m<br>h(4) = 0 m</div>
+
+<div class="steps"><button id="back-flight-result" data-back aria-label="Previous step" >←</button><button class="next" id="next-flight-result" data-next>Restart the lesson →</button></div></section></article></div></main>
+<script>// Fixed scales within each experiment make changes in height and width comparable.
+const byId = (id) => document.getElementById(id);
+const words = (en, zh) => (document.documentElement.lang === 'en' ? en : zh);
+const num = (n) => String(Number(n.toFixed(4))).replace('-', '−');
+function polynomial(a, b, c) {
+  let value = '';
+  for (const [n, term] of [
+    [a, 'x²'],
+    [b, 'x'],
+    [c, '']
+  ]) {
+    if (!n) continue;
+    const sign = n < 0 ? (value ? ' − ' : '−') : value ? ' + ' : '';
+    value += sign + (Math.abs(n) === 1 && term ? '' : num(Math.abs(n))) + term;
+  }
+  return value || '0';
 }
-byId('reveal-delta').addEventListener('click', () => showFormulaStep(1));
-byId('reveal-substitution').addEventListener('click', () => showFormulaStep(2));
-document.addEventListener('keydown', event => {
-  if (page !== 'formula' || event.key !== 'ArrowRight' || event.altKey || event.ctrlKey ||
-      event.metaKey || event.shiftKey || event.isComposing) return;
-  const next = document.querySelector('#formula-page .formula-next:not([hidden])');
-  if (!next) return;
-  event.preventDefault();
-  if (!event.repeat) next.click();
-});
-for (const id of pages) {
-  byId(id).addEventListener('click', () => {
-    page = id;
-    if (id === 'formula') showFormulaStep(0);
-    for (const step of pages) {
-      byId(step + '-page').hidden = step !== page;
-      if (step === page) byId(step).setAttribute('aria-current','step');
-      else byId(step).removeAttribute('aria-current');
+function drawGraph({ a, b, c, scale, domain, reference, axis, points, segment, label, reading }) {
+  const [left, right, bottom, top] = scale;
+  const X = (x) => 42 + (537 * (x - left)) / (right - left);
+  const Y = (y) => 336 - (318 * (y - bottom)) / (top - bottom);
+  const line = (x1, y1, x2, y2, attrs) =>
+    `<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" ${attrs}/>`;
+  const text = (x, y, s, attrs = '') => `<text x="${x}" y="${y}" ${attrs}>${s}</text>`;
+  const grid = byId('grid');
+  const key = scale.join(',') + (domain ? 'flight' : '');
+  if (grid.dataset.scale !== key) {
+    let lines = '',
+      labels = '';
+    for (let x = Math.ceil(left); x <= right; x++) {
+      lines += line(x, bottom, x, top, 'stroke="' + (x === 0 ? '#617a79' : '#dce7e3') + '"');
+      labels += text(X(x), Y(0) + 17, num(x), 'text-anchor="middle"');
     }
-    update();
-  });
+    for (let y = Math.ceil(bottom); y <= top; y++) {
+      lines += line(left, y, right, y, 'stroke="' + (y === 0 ? '#617a79' : '#dce7e3') + '"');
+      if (y && y % 2 === 0) labels += text(X(0) - 7, Y(y) + 4, num(y), 'text-anchor="end"');
+    }
+    labels += text(584, Y(0) - 5, domain ? 't' : 'x') + text(X(0) + 6, 15, domain ? 'h' : 'y');
+    grid.innerHTML = lines + '<g fill="#4d6368" font-size="13">' + labels + '</g>';
+    grid.dataset.scale = key;
+  }
+  // For a quadratic, the midpoint control ordinate on the tangent at x0
+  // defines the entire Bézier segment exactly, including a straight line at a=0.
+  function path(A, B, C, x0, x1) {
+    const y0 = (A * x0 + B) * x0 + C,
+      y1 = (A * x1 + B) * x1 + C;
+    const controlY = y0 + ((2 * A * x0 + B) * (x1 - x0)) / 2;
+    return `M${X(x0)} ${Y(y0)} Q${X((x0 + x1) / 2)} ${Y(controlY)} ${X(x1)} ${Y(y1)}`;
+  }
+  byId('curve').setAttribute('d', path(a, b, c, ...(domain || [left, right])));
+  byId('ghost').setAttribute('d', reference ? path(...reference, left, right) : '');
+  let marks =
+    axis == null
+      ? ''
+      : line(axis, bottom, axis, top, 'stroke="#9b522a" stroke-width="2" stroke-dasharray="5 5"');
+  if (segment) marks += line(...segment, 'stroke="#a95936" stroke-width="2"');
+  for (const [x, y, kind] of points) {
+    const radius = kind === 'ball' ? 9 : 6;
+    marks += `<circle cx="${X(x)}" cy="${Y(y)}" r="${radius}" stroke="white" stroke-width="2" fill="${kind === 'vertex' ? '#205580' : '#ac4928'}"/>`;
+  }
+  byId('marks').innerHTML = marks;
+  byId('equation-label').textContent = label || 'y = ' + polynomial(a, b, c);
+  byId('readout').textContent = reading;
+  byId('plot-description').textContent = byId('equation-label').textContent + '. ' + reading;
 }
-byId('choose-c').addEventListener('input',update);
-update();
-</script>
-</body>
-</html>
+
+const sections = [...document.querySelectorAll('[data-section]')];
+const chapterButtons = [...document.querySelectorAll('[data-chapter]')];
+const stops = {
+  point: [0, 1],
+  opening: [1, 2, 0, -1, 1],
+  lift: [3, 5],
+  tilt: [-4, -2],
+  vertex: [0, 2],
+  complete: [0, 100],
+  collision: [3, 4, 5],
+  flight: [0, 2, 4]
+};
+let current = 0,
+  frame = null,
+  stopIndex = 1,
+  deltaVisible = false;
+const section = () => sections[current];
+const sceneId = () => section().id.slice(6);
+const slider = () => section().querySelector('input[type=range]');
+const pointLabel = (x, y) => '(' + num(x) + ', ' + num(y) + ')';
+
+function paint() {
+  const id = sceneId(),
+    range = slider();
+  const v = range ? Number(range.value) : 0;
+  if (range) {
+    byId('value-' + id).textContent = num(v) + (id === 'complete' ? '%' : '');
+    const button = byId('play-' + id);
+    button.textContent =
+      frame !== null
+        ? words('Pause', '暂停')
+        : stopIndex >= stops[id].length
+          ? words('Replay', '重播')
+          : words('Play', '播放');
+  }
+  let caption = id;
+  const g = { a: 1, b: -4, c: 3, scale: [-2, 6, -3, 7], points: [], reading: '' };
+  const y = (x) => (g.a * x + g.b) * x + g.c;
+  const vertex = () => {
+    const h = -g.b / (2 * g.a);
+    g.axis = h;
+    g.points.push([h, y(h), 'vertex']);
+    return pointLabel(h, y(h));
+  };
+  const roots = (...xs) => xs.forEach((x) => g.points.push([x, 0]));
+  if (id === 'point') {
+    g.points.push([v, y(v)]);
+    g.reading =
+      'x = ' + num(v) + '     ·     y = (' + num(v) + ')² − 4(' + num(v) + ') + 3 = ' + num(y(v));
+    if (v !== 0) g.segment = [v, 0, v, y(v)];
+  } else if (id === 'opening') {
+    Object.assign(g, {
+      a: v,
+      b: 0,
+      c: 0,
+      scale: [-3, 3, -5, 5],
+      reference: [1, 0, 0],
+      points: v === 0 ? [[1, 0]] : [[0, 0, 'vertex'], [1, v]]
+    });
+    const direction =
+      v === 0
+        ? words('Horizontal line', '水平直线')
+        : v > 0
+          ? words('Opens upward', '开口向上')
+          : words('Opens downward', '开口向下');
+    g.reading = direction + '   ·   f(1) = ' + num(v);
+  } else if (id === 'lift' || id === 'tilt') {
+    if (id === 'lift') g.c = v;
+    else {
+      g.b = v;
+      g.scale = [-2, 6, -4, 7];
+    }
+    g.reference = [1, -4, 3];
+    g.points.push([0, g.c]);
+    g.reading = words('Vertex ', '顶点 ') + vertex() + '   ·   f(0) = ' + num(g.c);
+  } else if (id === 'standard') {
+    g.points.push([0, 3]);
+    g.reading = 'f(0) = 0² − 4(0) + 3 = 3';
+  } else if (id === 'vertex') {
+    vertex();
+    const height = y(2 + v);
+    g.segment = [2 - v, height, 2 + v, height];
+    g.points.push([2 - v, height], [2 + v, height]);
+    g.reading = 'f(' + num(2 - v) + ') = f(' + num(2 + v) + ') = ' + num(height);
+  } else if (id === 'factor') {
+    roots(1, 3);
+    g.reading = 'f(1) = 0     ·     f(3) = 0';
+  } else if (id === 'collision') {
+    g.c = v;
+    const delta = 16 - 4 * v;
+    caption = delta > 0 ? 'two' : delta === 0 ? 'double' : 'none';
+    if (byId('caption-' + caption).hidden) deltaVisible = false;
+    vertex();
+    if (delta > 0) roots(2 - Math.sqrt(delta) / 2, 2 + Math.sqrt(delta) / 2);
+    if (delta === 0) roots(2);
+    g.reading = words('Vertex height', '顶点高度') + ' = ' + num(v - 4);
+    byId('delta-reading').textContent = 'Δ = 16 − 4(' + num(v) + ') = ' + num(delta);
+    byId('delta-reading').hidden = !deltaVisible;
+    byId('reveal-delta').setAttribute('aria-expanded', String(deltaVisible));
+    byId('reveal-delta').textContent = deltaVisible
+      ? words('Hide Δ', '收起 Δ')
+      : words('Reveal Δ', '揭示 Δ');
+  } else if (id.startsWith('exercise')) {
+    Object.assign(g, { a: 2, b: -5, c: 2 });
+    g.reading = 'a = 2     ·     b = −5     ·     c = 2';
+    if (['exercise-roots', 'exercise-check'].includes(id)) {
+      roots(0.5, 2);
+      g.reading = 'f(½) = 0     ·     f(2) = 0';
+    }
+  } else if (id.startsWith('flight')) {
+    const time = id === 'flight' ? v : 4;
+    Object.assign(g, {
+      a: -1,
+      b: 4,
+      c: 0,
+      scale: [-0.5, 4.5, -1, 5],
+      domain: [0, time],
+      label: 'h(t) = t(4 − t)'
+    });
+    g.points.push([time, y(time), 'ball']);
+    if (id === 'flight-result') g.points.push([2, 4, 'vertex']);
+    g.reading = 't = ' + num(time) + ' s     ·     h = ' + num(y(time)) + ' m';
+  } else {
+    const center = vertex();
+    g.reading = words('Vertex ', '顶点 ') + center + '     ·     x = 2';
+    if (id === 'viete') {
+      roots(1, 3);
+      g.segment = [1, 0, 3, 0];
+      g.reading = words('Midpoint', '中点横坐标') + ' = (1 + 3)/2 = 2';
+    }
+  }
+  const shown = document.querySelector('figcaption span:not([hidden])');
+  const nextCaption = byId('caption-' + caption);
+  if (shown !== nextCaption) {
+    if (shown) shown.hidden = true;
+    nextCaption.hidden = false;
+  }
+  const area = id === 'square' || id === 'complete';
+  // Use display for SVG groups, including the inert audience copy.
+  byId('plot').setAttribute('viewBox', area ? '0 0 600 400' : '0 0 600 372');
+  byId('graph-layers').style.display = area ? 'none' : '';
+  byId('area-model').toggleAttribute('hidden', !area);
+  if (area) {
+    const progress = id === 'complete' ? v / 100 : 0;
+    byId('lower-strip').setAttribute('transform', 'translate(0 ' + 104 * progress + ')');
+    byId('right-strip').setAttribute('transform', 'translate(' + 116 * progress + ' 0)');
+    byId('overlap').style.display = id === 'complete' ? '' : 'none';
+    byId('square-label').textContent = id === 'complete' ? '(x − 2)²' : '?';
+    byId('equation-label').textContent = words('Area model', '面积模型') + ' · x = 5';
+    byId('readout').textContent =
+      id === 'complete'
+        ? '25 − 10 − 10 + 4 = 9 = (5 − 2)²'
+        : words('Each shaded strip has width 2 and length x.', '每条色带宽为 2，长为 x。');
+    byId('plot-description').textContent =
+      words('Two strips overlap in one corner of a square.', '两条色带在正方形的一角重叠。') +
+      ' ' +
+      byId('readout').textContent;
+  } else {
+    drawGraph(g);
+  }
+}
+function pauseMotion() {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+}
+function resetMotion() {
+  pauseMotion();
+  const range = slider();
+  if (range) range.value = range.defaultValue;
+  stopIndex = 1;
+  deltaVisible = false;
+  paint();
+}
+function playMotion() {
+  if (frame !== null) {
+    pauseMotion();
+    paint();
+    return;
+  }
+  const range = slider(),
+    route = stops[sceneId()];
+  if (stopIndex >= route.length) resetMotion();
+  const from = Number(range.value),
+    to = route[stopIndex];
+  const start = performance.now();
+  // Normalize to one leg, so a strip moving 100 percent and a ball moving
+  // two seconds both take a few seconds to demonstrate.
+  const legLength = Math.abs(to - route[stopIndex - 1]);
+  const duration = Math.max(600, 3000 * Math.min(1, Math.abs(to - from) / legLength));
+  let lastPaint = -Infinity;
+  function tick(now) {
+    const ratio = Math.min(1, (now - start) / duration);
+    frame = requestAnimationFrame(tick);
+    if (ratio < 1 && now - lastPaint < 40) return;
+    lastPaint = now;
+    range.value = from + (to - from) * ratio;
+    if (ratio === 1) {
+      pauseMotion();
+      stopIndex++;
+    }
+    paint();
+  }
+  frame = requestAnimationFrame(tick);
+  paint();
+}
+function visit(index) {
+  pauseMotion();
+  current = (index + sections.length) % sections.length;
+  sections.forEach((el, i) => {
+    el.hidden = i !== current;
+  });
+  for (const button of chapterButtons) {
+    if (button.dataset.chapter === section().dataset.section)
+      button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  }
+  resetMotion();
+  window.scrollTo(0, 0);
+}
+for (const button of chapterButtons) {
+  button.onclick = () =>
+    visit(sections.findIndex((el) => el.dataset.section === button.dataset.chapter));
+}
+for (const panel of sections) {
+  panel.querySelector('[data-next]').onclick = () => visit(current + 1);
+  panel.querySelector('[data-back]').onclick = () => visit(current - 1);
+  const range = panel.querySelector('input');
+  if (range) {
+    panel.querySelector('[data-play]').onclick = playMotion;
+    panel.querySelector('[data-reset]').onclick = resetMotion;
+    range.oninput = () => {
+      pauseMotion();
+      const route = stops[sceneId()];
+      // On a manual scrub, resume toward the next stop on the current leg.
+      const v = Number(range.value);
+      const i = route.findIndex(
+        (end, j) =>
+          j > 0 &&
+          (end > route[j - 1] ? v >= route[j - 1] && v < end : v <= route[j - 1] && v > end)
+      );
+      stopIndex = i > 0 ? i : v === route.at(-1) ? route.length : 1;
+      paint();
+    };
+  }
+}
+byId('reveal-delta').onclick = () => {
+  deltaVisible = !deltaVisible;
+  paint();
+};
+document.addEventListener('keydown', (event) => {
+  if (
+    event.target.matches('input,select,textarea') ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  const selector =
+    event.key === 'ArrowRight' ? '[data-next]' : event.key === 'ArrowLeft' ? '[data-back]' : '';
+  if (selector) {
+    event.preventDefault();
+    section().querySelector(selector).click();
+  }
+});
+visit(0);
+</script></body></html>

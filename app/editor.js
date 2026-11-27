@@ -1,14 +1,3 @@
-// The editor uses the same note actions for a temporary lesson and a library project.
-async function updateEditorNotes(projectId, change) {
-  if (selected?.id !== projectId) return;
-  if (tutorial?.projectId === projectId) {
-    change(selected);
-    return;
-  }
-  await changeProject(db, projectId, change);
-  await refresh();
-}
-
 let activeNote = '',
   draft = null,
   pins = new Map(),
@@ -19,7 +8,6 @@ let activeNote = '',
 let layoutObserver,
   targetNames = new Map();
 let sidebarOpen = true,
-  edited = new Map(),
   expanded = new Set();
 let pickIndex = -1,
   pinViewport = null;
@@ -39,12 +27,12 @@ function openEditor(project, html, pageUrl) {
   pinViewport = null;
   activeNote = '';
   sidebarOpen = !matchMedia('(max-width: 760px)').matches;
-  edited = new Map();
+  noteWrites = new Map();
   expanded = new Set();
   pickIndex = -1;
   app.innerHTML = `<main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
     <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}</aside>
-    <div class="editor-status"><span id="session-status" class="online"></span></div></header>
+    <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
     <div class="editor-heading"><div><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
     <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn primary" id="session"></button></div></div>
     <div id="operation-help" hidden></div><section class="stage-wrap"><div class="stage-box"><iframe id="stage" sandbox="allow-scripts"></iframe>
@@ -52,6 +40,7 @@ function openEditor(project, html, pageUrl) {
     <div id="placement-layer" tabindex="0" role="button" hidden></div><div id="picker-tip"></div>
     </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div></aside></section></main>`;
   async function leaveEditor() {
+    await finishNoteWrites();
     endLive();
     await refresh();
     layoutObserver?.disconnect();
@@ -62,16 +51,8 @@ function openEditor(project, html, pageUrl) {
     locating = null;
     renderLibrary();
   }
-  $('#leave').onclick = guard(() =>
-    edited.size
-      ? confirmAction(
-          L('Leave the editor?', '退出编辑？'),
-          L('Unsaved note changes will be discarded.', '未保存的批注更改将被丢弃。'),
-          L('Discard changes', '放弃更改'),
-          leaveEditor
-        )
-      : leaveEditor()
-  );
+  $('#leave').onclick = guard(leaveEditor);
+  $('#retry-save').onclick = guard(finishNoteWrites);
   $('#session').onclick = () => (live ? endLive() : startLive());
   $('#manage').onclick = () => setSidebar(!sidebarOpen);
   $('#close-sidebar').onclick = () => {
@@ -126,13 +107,14 @@ function renderChrome() {
     icon('note', 15) +
     L('Notes', '批注') +
     ' <span class="count">' +
-    overlayNotes().length +
+    selected.notes.length +
     '</span>';
   $('#manage').setAttribute('aria-controls', 'note-sidebar');
   $('#sidebar-title').textContent = L('Presenter notes', '演讲者批注');
   $('#close-sidebar').innerHTML = icon('close', 15);
   $('#close-sidebar').setAttribute('aria-label', L('Collapse notes sidebar', '收起批注侧栏'));
   syncSidebar();
+  showNoteWriteStatus();
   $('#stage').title = L('Presenter page', '演讲者页面');
   document.title =
     (live ? L('Presenting ', '正在演示 · ') : L('Prepare ', '准备 · ')) +
@@ -151,16 +133,6 @@ function openAudience() {
 }
 function startLive(reserved) {
   if (!selected || live) return;
-  if (edited.size) {
-    selectNote(edited.keys().next().value);
-    tell(
-      L(
-        'This note has unsaved changes. Choose Save note or Cancel, then click Present again.',
-        '这条批注还有未保存的修改。请选择“保存批注”或“取消”，再点击“开始演示”。'
-      )
-    );
-    return;
-  }
   const popup = reserved === undefined ? openAudience() : reserved;
   if (!popup) {
     tell(
@@ -214,7 +186,7 @@ function stageMessage(message) {
 }
 function configure(refresh = false) {
   if (!selected) return;
-  const visibleNotes = overlayNotes();
+  const visibleNotes = selected.notes;
   const references = [
     ...new Set(
       visibleNotes
@@ -238,7 +210,7 @@ function configure(refresh = false) {
   const keys = [
     ...new Set(
       selected.notes.flatMap((n) =>
-        n.operations.filter((op) => op.trigger === 'key').map((op) => op.value)
+        n.operations.filter((op) => op.trigger === 'key' && hasChoice(op)).map((op) => op.value)
       )
     )
   ];
@@ -253,7 +225,8 @@ function ruleLabel(type) {
     click: L('Click a page item', '点击页面项目'),
     input: L('Change a setting', '调整页面设置'),
     scroll: L('Scroll to a position', '滚动到指定位置'),
-    key: L('Press a key', '按下一个键')
+    key: L('Press a key', '按下一个键'),
+    note: L('Another note changes', '其他批注状态变化')
   }[type];
 }
 window.addEventListener('message', (e) => {
@@ -285,8 +258,7 @@ window.addEventListener('message', (e) => {
     targetNames = new Map(msg.names);
     markInvalidNotes();
     for (const row of document.querySelectorAll('#note-list [data-entry]')) {
-      const note =
-        edited.get(row.dataset.entry) || selected.notes.find((n) => n.id === row.dataset.entry);
+      const note = selected.notes.find((n) => n.id === row.dataset.entry);
       row.querySelectorAll('[data-summary]').forEach((el) => {
         el.textContent = summaryOf(note.operations[Number(el.dataset.summary)]);
       });
@@ -316,23 +288,36 @@ window.addEventListener('message', (e) => {
         '演示视图内无法跳转到外部页面。'
       )
     );
-  if (live && msg.type === 'action' && Array.isArray(msg.event?.selectors))
+  if (live && msg.type === 'action' && msg.event?.type !== 'note' && Array.isArray(msg.event?.selectors))
     applyOperations(msg.event);
 });
 function applyOperations(event) {
-  let changed = false;
-  for (const n of selected.notes) {
-    for (const op of n.operations) {
-      if (brokenOperation(op) || !ruleMatches(op, event)) continue;
-      const open = op.action === 'expand';
-      if (open === expanded.has(n.id)) continue;
-      if (open) expanded.add(n.id);
-      else expanded.delete(n.id);
-      changed = true;
-      if (tutorial) tutorialEvent('fire', {n:noteNumber(n.id), trigger:op.trigger, action:op.action});
+  const events = [];
+  const visited = { expanded: new Set(), collapsed: new Set() };
+  function transition(id, state) {
+    const open = state === 'expanded';
+    // A linked cycle can return to its starting note. Each distinct transition
+    // runs at most once for this gesture, and is available again on the next.
+    if (expanded.has(id) === open || visited[state].has(id)) return false;
+    visited[state].add(id);
+    if (open) expanded.add(id);
+    else expanded.delete(id);
+    events.push({ type: 'note', sourceNoteId: id, value: state });
+    return true;
+  }
+  if (event.type === 'note') transition(event.sourceNoteId, event.value);
+  else events.push(event);
+  for (const cause of events) {
+    for (const note of selected.notes) {
+      if (cause.type === 'note' && note.id === cause.sourceNoteId) continue;
+      const op = note.operations.findLast(op =>
+        ruleMatches(op, cause) && hasChoice(op) && !brokenOperation(op)
+      );
+      if (!op || !transition(note.id, op.action === 'expand' ? 'expanded' : 'collapsed')) continue;
+      if (tutorial) tutorialEvent('fire', {n:noteNumber(note.id), trigger:op.trigger, action:op.action});
     }
   }
-  if (changed) renderOverlay();
+  if (visited.expanded.size || visited.collapsed.size) renderOverlay();
 }
 
 window.addEventListener('keydown', (e) => {

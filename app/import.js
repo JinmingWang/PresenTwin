@@ -18,7 +18,7 @@ async function readWebPage(source, signal) {
       signal
     });
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal?.aborted) throw error;
     throw Error(
       L(
         'Could not read this URL. Check the address and connection. The site must allow cross-origin reads (CORS).',

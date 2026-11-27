@@ -1,0 +1,398 @@
+{
+  "quadratic-formula-v2": {
+    "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>The quadratic formula</title>\n<meta name=\"description\" content=\"Solve a quadratic equation and see how its roots appear on a parabola.\">\n<style>\n:root { color-scheme:light; --ink:#1c352e; --muted:#4f665e; --teal:#075e51; --paper:#faf9f4; --line:#bfcfc3; --axis:#647970; --rust:#973d26; }\n* { box-sizing:border-box }\nbody { margin:0; color:var(--ink); background:var(--paper); font:1rem/1.5 'Source Sans 3',system-ui,sans-serif }\nmain { margin:auto; max-width:78rem; padding:clamp(16px,3.5vw,52px) }\nheader { border-bottom:2px solid var(--teal); padding-bottom:14px }\nh1,h2,.math { font-family:'STIX Two Text',Georgia,serif; font-weight:normal }\nh1 { font-size:clamp(2rem,4.2vw,3.6rem); letter-spacing:-.045em; margin:0 0 .35em; line-height:1.1 }\nnav { display:flex; gap:6px; flex-wrap:wrap }\nbutton,input { font:inherit; color:var(--ink); cursor:pointer }\nbutton { border:1px solid var(--line); border-radius:5px; background:transparent; padding:6px 16px }\nbutton[aria-current=step] { background:var(--teal); border-color:var(--teal); color:white }\nbutton:focus-visible,input:focus-visible { outline:3px solid var(--rust); outline-offset:3px }\n.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(20px,4vw,64px); align-items:start; margin-top:clamp(20px,4vh,48px) }\nh2 { font-size:clamp(1.7rem,3vw,2.7rem); line-height:1.1; margin:0 0 .45em; letter-spacing:-.03em }\np { margin:.6em 0; max-width:48ch }\n.math { font-size:clamp(1.6rem,3.8vw,3.4rem); color:var(--teal); margin:.42em 0; line-height:1.25 }\n.fraction { display:inline-flex; vertical-align:middle; flex-direction:column; align-items:stretch; text-align:center; font-size:.78em }\n.fraction > span:first-child { border-bottom:1.5px solid; padding:0 .18em .08em }\n.values { display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none }\n.values li { background:#e8efe7; padding:5px 12px; border-radius:3px }\nfigure { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff }\nfigcaption { padding:8px 16px; font:1.2rem Georgia,serif; border-bottom:1px solid var(--line) }\nsvg { display:block; width:100%; max-height:50vh; min-height:180px }\ninput[type=range] { width:min(14rem,55vw); accent-color:var(--teal) }\n.constant-control { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:.8em 0 }\n.constant-control output { font-variant-numeric:tabular-nums; font-weight:700 }\n.formula-next { margin:.4em 0; color:var(--teal) }\n[hidden] { display:none !important }\n@media(max-width:620px) { .layout { grid-template-columns:1fr; gap:16px } svg { max-height:35vh } button { padding:5px 12px } }\n</style>\n</head>\n<body>\n<main>\n<header>\n<h1>The quadratic formula</h1>\n<nav aria-label=\"Lesson pages\">\n  <button id=\"equation\" aria-current=\"step\" aria-controls=\"equation-page\">Equation</button>\n  <button id=\"formula\" aria-controls=\"formula-page\">Formula</button>\n  <button id=\"roots\" aria-controls=\"roots-page\">Roots</button>\n</nav>\n</header>\n<div class=\"layout\">\n<div>\n<section id=\"equation-page\">\n  <h2>Read the coefficients</h2>\n  <p>A quadratic equation has the form <i>ax² + bx + c = 0</i>, with <i>a ≠ 0</i>.</p>\n  <div id=\"example-equation\" class=\"math\">x² − 4x + 3 = 0</div>\n  <ul class=\"values\" aria-label=\"Coefficients\"><li>a = 1</li><li>b = −4</li><li>c = <span id=\"constant\">3</span></li></ul>\n  <p>Which values of <i>x</i> make the left side zero? On the graph, look for points where the curve meets the horizontal axis.</p>\n</section>\n<section id=\"formula-page\" hidden>\n  <h2>Substitute into the formula</h2>\n  <div class=\"math\" aria-label=\"x equals negative b plus or minus the square root of the discriminant, all divided by two a\">\n    x = <span class=\"fraction\"><span>−b ± √Δ</span><span>2a</span></span>\n  </div>\n  <button class=\"formula-next\" id=\"reveal-delta\" aria-controls=\"delta-step\">Calculate Δ →</button>\n  <div id=\"delta-step\" hidden>\n    <p>The discriminant is the number under the square root.</p>\n    <p id=\"discriminant\">Δ = b² − 4ac = (−4)² − 4(1)(3) = 4</p>\n    <button class=\"formula-next\" id=\"reveal-substitution\" hidden aria-controls=\"substitution-step\">Substitute Δ →</button>\n  </div>\n  <div id=\"substitution-step\" hidden>\n    <p>Put the discriminant into the formula.</p>\n    <div class=\"math\" id=\"substituted-formula\">x = <span class=\"fraction\"><span>4 ± √<span id=\"radicand\">4</span></span><span>2</span></span></div>\n  </div>\n</section>\n<section id=\"roots-page\" hidden>\n  <h2>Find the real roots</h2>\n  <div id=\"solution\" class=\"math\"></div>\n  <p id=\"calculation\"></p>\n  <div class=\"constant-control\">\n    <label for=\"choose-c\">Constant <i>c</i></label>\n    <input id=\"choose-c\" type=\"range\" min=\"3\" max=\"5\" step=\"1\" value=\"3\">\n    <output for=\"choose-c\" id=\"c-value\">3</output>\n  </div>\n  <p id=\"two-roots\">A positive discriminant gives two real roots. The curve crosses the x-axis twice.</p>\n  <p id=\"double-root\" hidden>A zero discriminant gives a repeated root. The curve touches the x-axis at its lowest point.</p>\n  <p id=\"no-roots\" hidden>A negative discriminant gives no real roots. The curve stays above the x-axis.</p>\n</section>\n</div>\n<figure>\n  <figcaption id=\"graph-label\">y = x² − 4x + 3</figcaption>\n  <svg viewBox=\"0 0 420 280\" role=\"img\" aria-labelledby=\"graph-label graph-description\">\n    <desc id=\"graph-description\"></desc>\n    <defs><pattern id=\"grid\" x=\"74\" y=\"28\" width=\"56\" height=\"28\" patternUnits=\"userSpaceOnUse\"><path d=\"M56 0 H0 V28\" fill=\"none\" stroke=\"#cfded3\" stroke-width=\"1\"/></pattern>\n      <clipPath id=\"plot\"><rect x=\"18\" y=\"8\" width=\"388\" height=\"252\"/></clipPath></defs>\n    <rect x=\"18\" y=\"8\" width=\"388\" height=\"252\" fill=\"url(#grid)\"/>\n    <path d=\"M18 196 H406 M74 260 V8\" stroke=\"#647970\" fill=\"none\" stroke-width=\"1.5\"/>\n    <g fill=\"#475f54\" font-family=\"system-ui,sans-serif\" font-size=\"12\">\n      <text x=\"64\" y=\"212\">0</text><text x=\"127\" y=\"213\">1</text><text x=\"183\" y=\"213\">2</text><text x=\"239\" y=\"213\">3</text><text x=\"295\" y=\"213\">4</text>\n      <text x=\"60\" y=\"143\">2</text><text x=\"60\" y=\"87\">4</text>\n      <text x=\"408\" y=\"199\">x</text><text x=\"58\" y=\"15\">y</text>\n    </g>\n    <path id=\"parabola\" clip-path=\"url(#plot)\" fill=\"none\" stroke=\"#075e51\" stroke-width=\"3.5\"/>\n    <g id=\"intercepts\" fill=\"#973d26\" stroke=\"white\" stroke-width=\"2\"></g>\n  </svg>\n</figure>\n</div>\n</main>\n<script>\nconst byId = id => document.getElementById(id);\nconst pages = ['equation','formula','roots'];\nlet page = 'equation';\nfunction update() {\n  const c = Number(byId('choose-c').value);\n  const delta = 16 - 4*c;\n  const realRoots = delta < 0 ? [] : delta === 0 ? [2] : [2 - Math.sqrt(delta)/2, 2 + Math.sqrt(delta)/2];\n  const polynomial = 'x² − 4x + ' + c;\n  const outcomes = ['no-roots', 'double-root', 'two-roots'];\n  for (const id of outcomes) byId(id).hidden = id !== outcomes[realRoots.length];\n  byId('constant').textContent = c;\n  byId('c-value').value = c;\n  byId('example-equation').textContent = polynomial + ' = 0';\n  byId('graph-label').textContent = 'y = ' + polynomial;\n  byId('graph-description').textContent = byId(outcomes[realRoots.length]).textContent;\n  byId('discriminant').textContent = 'Δ = b² − 4ac = (−4)² − 4(1)(' + c + ') = ' + String(delta).replace('-', '−');\n  byId('radicand').textContent = delta < 0 ? '(−4)' : delta;\n  byId('solution').textContent = realRoots.length ? 'x = ' + realRoots.join(' or x = ') : 'No real roots';\n  byId('calculation').textContent = delta > 0 ? '(4 − 2) / 2 = 1 and (4 + 2) / 2 = 3.'\n    : delta === 0 ? 'Both choices give (4 ± 0) / 2 = 2.' : 'The formula calls for √(−4), which has no real value.';\n  // One x unit is 56 pixels and one y unit is 28 pixels. This quadratic\n  // Bézier traces y = (x − 2)² + c − 4 exactly from x = −1 to x = 5.\n  const endY = 196 - 28*(c+5);\n  byId('parabola').setAttribute('d', 'M18 ' + endY + ' Q186 ' + (endY+504) + ' 354 ' + endY);\n  byId('intercepts').replaceChildren();\n  if (page === 'roots') {\n    for (const root of realRoots) {\n      const point = document.createElementNS('http://www.w3.org/2000/svg','circle');\n      point.setAttribute('cx',74 + 56*root);\n      point.setAttribute('cy',196);\n      point.setAttribute('r',6);\n      byId('intercepts').append(point);\n    }\n  }\n}\nfunction showFormulaStep(step) {\n  byId('reveal-delta').hidden = step !== 0;\n  byId('delta-step').hidden = step < 1;\n  byId('reveal-substitution').hidden = step !== 1;\n  byId('substitution-step').hidden = step < 2;\n}\nbyId('reveal-delta').addEventListener('click', () => showFormulaStep(1));\nbyId('reveal-substitution').addEventListener('click', () => showFormulaStep(2));\ndocument.addEventListener('keydown', event => {\n  if (page !== 'formula' || event.key !== 'ArrowRight' || event.altKey || event.ctrlKey ||\n      event.metaKey || event.shiftKey || event.isComposing) return;\n  const next = document.querySelector('#formula-page .formula-next:not([hidden])');\n  if (!next) return;\n  event.preventDefault();\n  if (!event.repeat) next.click();\n});\nfor (const id of pages) {\n  byId(id).addEventListener('click', () => {\n    page = id;\n    if (id === 'formula') showFormulaStep(0);\n    for (const step of pages) {\n      byId(step + '-page').hidden = step !== page;\n      if (step === page) byId(step).setAttribute('aria-current','step');\n      else byId(step).removeAttribute('aria-current');\n    }\n    update();\n  });\n}\nbyId('choose-c').addEventListener('input',update);\nupdate();\n</script>\n</body>\n</html>\n",
+    "notes": [
+      {
+        "id": "example-equation",
+        "text": "What would make this expression equal zero? The x² has an unwritten 1 in front of it. The middle term gives us negative 4, including the sign. The last number is c. Click Formula.",
+        "position": {
+          "anchor": "#example-equation",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#equation",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "click",
+            "selector": "#formula",
+            "action": "collapse",
+            "value": ""
+          },
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "collapse",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "general-formula",
+        "text": "Here is the rule for finding x. The symbol ± gives us two calculations, one with plus and one with minus. Both use the same number under the square root. We call that number delta, written Δ. Press the Right Arrow key.",
+        "position": {
+          "anchor": "#reveal-delta",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#formula",
+            "action": "expand",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "discriminant",
+        "text": "Here is Δ for our equation. Squaring negative four gives sixteen. From sixteen we subtract four times the current value of c. The number at the end of this line is what goes under the square root. Press the Right Arrow key.",
+        "position": {
+          "anchor": "#reveal-substitution",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#reveal-delta",
+            "action": "expand",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "substitution",
+        "text": "Now the numbers are in place. The top starts with positive four because b is negative four. The bottom is two because a is one. What does the square root tell us about the answers? Click Roots.",
+        "position": {
+          "anchor": "#substituted-formula",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#reveal-substitution",
+            "action": "expand",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "two-roots",
+        "text": "The two answers are one and three. Let’s check three aloud. Nine minus twelve plus three is zero. That’s why the point at three lies on the horizontal axis. What do you think will happen if we raise the constant to four? Move the Constant c slider to 4.",
+        "position": {
+          "anchor": "#two-roots",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "expand",
+            "value": "3"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "4"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "id": "double-root",
+        "text": "Watch the lowest point of the curve. It has moved up to meet the axis at two. The square root of zero is zero, so adding it and subtracting it give the same answer. Move the Constant c slider to 5.",
+        "position": {
+          "anchor": "#double-root",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "3"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "expand",
+            "value": "4"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "id": "no-roots",
+        "text": "Now there’s daylight between the curve and the axis. Is there any real x where the height is zero? The graph gives us the same answer as the formula. Raising the constant moved us from two crossings, to one touch, to none.",
+        "position": {
+          "anchor": "#no-roots",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "3"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "4"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "expand",
+            "value": "5"
+          }
+        ]
+      }
+    ],
+    "description": "Solve a quadratic equation and see how its roots appear on a parabola."
+  },
+  "quadratic-formula-zh": {
+    "html": "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>一元二次方程求根公式</title>\n<meta name=\"description\" content=\"用求根公式解一元二次方程，再从抛物线上观察根的位置。\">\n<style>\n:root { color-scheme:light; --ink:#1c352e; --muted:#4f665e; --teal:#075e51; --paper:#faf9f4; --line:#bfcfc3; --axis:#647970; --rust:#973d26; }\n* { box-sizing:border-box }\nbody { margin:0; color:var(--ink); background:var(--paper); font:1rem/1.5 'Source Sans 3',system-ui,sans-serif }\nmain { margin:auto; max-width:78rem; padding:clamp(16px,3.5vw,52px) }\nheader { border-bottom:2px solid var(--teal); padding-bottom:14px }\nh1,h2,.math { font-family:'STIX Two Text',Georgia,serif; font-weight:normal }\nh1 { font-size:clamp(2rem,4.2vw,3.6rem); letter-spacing:-.045em; margin:0 0 .35em; line-height:1.1 }\nnav { display:flex; gap:6px; flex-wrap:wrap }\nbutton,input { font:inherit; color:var(--ink); cursor:pointer }\nbutton { border:1px solid var(--line); border-radius:5px; background:transparent; padding:6px 16px }\nbutton[aria-current=step] { background:var(--teal); border-color:var(--teal); color:white }\nbutton:focus-visible,input:focus-visible { outline:3px solid var(--rust); outline-offset:3px }\n.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(20px,4vw,64px); align-items:start; margin-top:clamp(20px,4vh,48px) }\nh2 { font-size:clamp(1.7rem,3vw,2.7rem); line-height:1.1; margin:0 0 .45em; letter-spacing:-.03em }\np { margin:.6em 0; max-width:48ch }\n.math { font-size:clamp(1.6rem,3.8vw,3.4rem); color:var(--teal); margin:.42em 0; line-height:1.25 }\n.fraction { display:inline-flex; vertical-align:middle; flex-direction:column; align-items:stretch; text-align:center; font-size:.78em }\n.fraction > span:first-child { border-bottom:1.5px solid; padding:0 .18em .08em }\n.values { display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none }\n.values li { background:#e8efe7; padding:5px 12px; border-radius:3px }\nfigure { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff }\nfigcaption { padding:8px 16px; font:1.2rem Georgia,serif; border-bottom:1px solid var(--line) }\nsvg { display:block; width:100%; max-height:50vh; min-height:180px }\ninput[type=range] { width:min(14rem,55vw); accent-color:var(--teal) }\n.constant-control { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:.8em 0 }\n.constant-control output { font-variant-numeric:tabular-nums; font-weight:700 }\n.formula-next { margin:.4em 0; color:var(--teal) }\n[hidden] { display:none !important }\n@media(max-width:620px) { .layout { grid-template-columns:1fr; gap:16px } svg { max-height:35vh } button { padding:5px 12px } }\n</style>\n</head>\n<body>\n<main>\n<header>\n<h1>一元二次方程求根公式</h1>\n<nav aria-label=\"课程页面\">\n  <button id=\"equation\" aria-current=\"step\" aria-controls=\"equation-page\">方程</button>\n  <button id=\"formula\" aria-controls=\"formula-page\">公式</button>\n  <button id=\"roots\" aria-controls=\"roots-page\">根</button>\n</nav>\n</header>\n<div class=\"layout\">\n<div>\n<section id=\"equation-page\">\n  <h2>读出系数</h2>\n  <p>一元二次方程的一般形式是 <i>ax² + bx + c = 0</i>，其中 <i>a ≠ 0</i>。</p>\n  <div id=\"example-equation\" class=\"math\">x² − 4x + 3 = 0</div>\n  <ul class=\"values\" aria-label=\"系数\"><li>a = 1</li><li>b = −4</li><li>c = <span id=\"constant\">3</span></li></ul>\n  <p><i>x</i> 取什么值时，等式左边等于零？在图上，可以看抛物线与横轴的交点。</p>\n</section>\n<section id=\"formula-page\" hidden>\n  <h2>代入求根公式</h2>\n  <div class=\"math\" aria-label=\"x 等于负 b 加上或减去判别式的平方根，再除以 2a\">\n    x = <span class=\"fraction\"><span>−b ± √Δ</span><span>2a</span></span>\n  </div>\n  <button class=\"formula-next\" id=\"reveal-delta\" aria-controls=\"delta-step\">计算 Δ →</button>\n  <div id=\"delta-step\" hidden>\n    <p>根号里的数叫作判别式。</p>\n    <p id=\"discriminant\">Δ = b² − 4ac = (−4)² − 4(1)(3) = 4</p>\n    <button class=\"formula-next\" id=\"reveal-substitution\" hidden aria-controls=\"substitution-step\">代入 Δ →</button>\n  </div>\n  <div id=\"substitution-step\" hidden>\n    <p>把判别式的值代入求根公式。</p>\n    <div class=\"math\" id=\"substituted-formula\">x = <span class=\"fraction\"><span>4 ± √<span id=\"radicand\">4</span></span><span>2</span></span></div>\n  </div>\n</section>\n<section id=\"roots-page\" hidden>\n  <h2>求出实数根</h2>\n  <div id=\"solution\" class=\"math\"></div>\n  <p id=\"calculation\"></p>\n  <div class=\"constant-control\">\n    <label for=\"choose-c\">常数项 <i>c</i></label>\n    <input id=\"choose-c\" type=\"range\" min=\"3\" max=\"5\" step=\"1\" value=\"3\">\n    <output for=\"choose-c\" id=\"c-value\">3</output>\n  </div>\n  <p id=\"two-roots\">判别式大于零，方程有两个不同的实数根。抛物线与横轴有两个交点。</p>\n  <p id=\"double-root\" hidden>判别式等于零，方程有两个相等的实数根。抛物线的最低点刚好落在横轴上。</p>\n  <p id=\"no-roots\" hidden>判别式小于零，方程没有实数根。这条抛物线完全在横轴上方。</p>\n</section>\n</div>\n<figure>\n  <figcaption id=\"graph-label\">y = x² − 4x + 3</figcaption>\n  <svg viewBox=\"0 0 420 280\" role=\"img\" aria-labelledby=\"graph-label graph-description\">\n    <desc id=\"graph-description\"></desc>\n    <defs><pattern id=\"grid\" x=\"74\" y=\"28\" width=\"56\" height=\"28\" patternUnits=\"userSpaceOnUse\"><path d=\"M56 0 H0 V28\" fill=\"none\" stroke=\"#cfded3\" stroke-width=\"1\"/></pattern>\n      <clipPath id=\"plot\"><rect x=\"18\" y=\"8\" width=\"388\" height=\"252\"/></clipPath></defs>\n    <rect x=\"18\" y=\"8\" width=\"388\" height=\"252\" fill=\"url(#grid)\"/>\n    <path d=\"M18 196 H406 M74 260 V8\" stroke=\"#647970\" fill=\"none\" stroke-width=\"1.5\"/>\n    <g fill=\"#475f54\" font-family=\"system-ui,sans-serif\" font-size=\"12\">\n      <text x=\"64\" y=\"212\">0</text><text x=\"127\" y=\"213\">1</text><text x=\"183\" y=\"213\">2</text><text x=\"239\" y=\"213\">3</text><text x=\"295\" y=\"213\">4</text>\n      <text x=\"60\" y=\"143\">2</text><text x=\"60\" y=\"87\">4</text>\n      <text x=\"408\" y=\"199\">x</text><text x=\"58\" y=\"15\">y</text>\n    </g>\n    <path id=\"parabola\" clip-path=\"url(#plot)\" fill=\"none\" stroke=\"#075e51\" stroke-width=\"3.5\"/>\n    <g id=\"intercepts\" fill=\"#973d26\" stroke=\"white\" stroke-width=\"2\"></g>\n  </svg>\n</figure>\n</div>\n</main>\n<script>\nconst byId = id => document.getElementById(id);\nconst pages = ['equation','formula','roots'];\nlet page = 'equation';\nfunction update() {\n  const c = Number(byId('choose-c').value);\n  const delta = 16 - 4*c;\n  const realRoots = delta < 0 ? [] : delta === 0 ? [2] : [2 - Math.sqrt(delta)/2, 2 + Math.sqrt(delta)/2];\n  const polynomial = 'x² − 4x + ' + c;\n  const outcomes = ['no-roots', 'double-root', 'two-roots'];\n  for (const id of outcomes) byId(id).hidden = id !== outcomes[realRoots.length];\n  byId('constant').textContent = c;\n  byId('c-value').value = c;\n  byId('example-equation').textContent = polynomial + ' = 0';\n  byId('graph-label').textContent = 'y = ' + polynomial;\n  byId('graph-description').textContent = byId(outcomes[realRoots.length]).textContent;\n  byId('discriminant').textContent = 'Δ = b² − 4ac = (−4)² − 4(1)(' + c + ') = ' + String(delta).replace('-', '−');\n  byId('radicand').textContent = delta < 0 ? '(−4)' : delta;\n  byId('solution').textContent = realRoots.length ? 'x = ' + realRoots.join(' 或 x = ') : '没有实数根';\n  byId('calculation').textContent = delta > 0 ? '(4 − 2) / 2 = 1，(4 + 2) / 2 = 3。'\n    : delta === 0 ? '加零和减零的结果相同，(4 ± 0) / 2 = 2。' : '根号里是 −4，负数没有实数平方根。';\n  // One x unit is 56 pixels and one y unit is 28 pixels. This quadratic\n  // Bézier traces y = (x − 2)² + c − 4 exactly from x = −1 to x = 5.\n  const endY = 196 - 28*(c+5);\n  byId('parabola').setAttribute('d', 'M18 ' + endY + ' Q186 ' + (endY+504) + ' 354 ' + endY);\n  byId('intercepts').replaceChildren();\n  if (page === 'roots') {\n    for (const root of realRoots) {\n      const point = document.createElementNS('http://www.w3.org/2000/svg','circle');\n      point.setAttribute('cx',74 + 56*root);\n      point.setAttribute('cy',196);\n      point.setAttribute('r',6);\n      byId('intercepts').append(point);\n    }\n  }\n}\nfunction showFormulaStep(step) {\n  byId('reveal-delta').hidden = step !== 0;\n  byId('delta-step').hidden = step < 1;\n  byId('reveal-substitution').hidden = step !== 1;\n  byId('substitution-step').hidden = step < 2;\n}\nbyId('reveal-delta').addEventListener('click', () => showFormulaStep(1));\nbyId('reveal-substitution').addEventListener('click', () => showFormulaStep(2));\ndocument.addEventListener('keydown', event => {\n  if (page !== 'formula' || event.key !== 'ArrowRight' || event.altKey || event.ctrlKey ||\n      event.metaKey || event.shiftKey || event.isComposing) return;\n  const next = document.querySelector('#formula-page .formula-next:not([hidden])');\n  if (!next) return;\n  event.preventDefault();\n  if (!event.repeat) next.click();\n});\nfor (const id of pages) {\n  byId(id).addEventListener('click', () => {\n    page = id;\n    if (id === 'formula') showFormulaStep(0);\n    for (const step of pages) {\n      byId(step + '-page').hidden = step !== page;\n      if (step === page) byId(step).setAttribute('aria-current','step');\n      else byId(step).removeAttribute('aria-current');\n    }\n    update();\n  });\n}\nbyId('choose-c').addEventListener('input',update);\nupdate();\n</script>\n</body>\n</html>\n",
+    "notes": [
+      {
+        "id": "example-equation",
+        "text": "什么样的 x 能让等式左边等于零？x² 前面省略了系数 1。中间一项是负四乘以 x，所以 b 是 −4，负号也要算进去。最后一项是常数 c。点击“公式”。",
+        "position": {
+          "anchor": "#example-equation",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#equation",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "click",
+            "selector": "#formula",
+            "action": "collapse",
+            "value": ""
+          },
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "collapse",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "general-formula",
+        "text": "这就是求 x 的公式。± 表示要分别算一次加法和一次减法。两次计算的根号里都是同一个数，我们用希腊字母 Δ 表示它。按向右方向键（→）。",
+        "position": {
+          "anchor": "#reveal-delta",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#formula",
+            "action": "expand",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "discriminant",
+        "text": "这一行算的是判别式 Δ。负四的平方是十六，再从十六里减去四乘以当前常数 c 的值。等号右边得到的数，就是接下来要放进根号里的数。按向右方向键（→）。",
+        "position": {
+          "anchor": "#reveal-substitution",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#reveal-delta",
+            "action": "expand",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "substitution",
+        "text": "现在数字都代进来了。分子开头是正四，因为 b 是负四，取相反数就得到正四。分母是二，因为 a 是一。根号里的数能告诉我们，这个方程有什么样的根吗？点击“根”。",
+        "position": {
+          "anchor": "#substituted-formula",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#reveal-substitution",
+            "action": "expand",
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "two-roots",
+        "text": "两个解分别是一和三。我们用三来验算：九减十二再加三，刚好等于零。所以横轴上 x 等于三的位置就是一个交点。如果常数项再大一点，交点会怎么变？把“常数项 c”滑块调到 4。",
+        "position": {
+          "anchor": "#two-roots",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "expand",
+            "value": "3"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "4"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "id": "double-root",
+        "text": "抛物线的最低点上移了，正好在 x 等于二的位置碰到横轴。零的平方根是零，加零和减零得到同一个答案。把“常数项 c”滑块调到 5。",
+        "position": {
+          "anchor": "#double-root",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "3"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "expand",
+            "value": "4"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "id": "no-roots",
+        "text": "现在抛物线和横轴之间有了空隙。还有哪个实数 x 能让函数值等于零吗？图像和求根公式给出了相同的答案。随着常数项变大，两个交点合成了一个，最后连这个交点也消失了。",
+        "position": {
+          "anchor": "#no-roots",
+          "x": 0.94,
+          "y": 0.75
+        },
+        "initiallyExpanded": true,
+        "operations": [
+          {
+            "trigger": "click",
+            "selector": "#roots",
+            "action": "expand",
+            "value": ""
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "3"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "collapse",
+            "value": "4"
+          },
+          {
+            "trigger": "input",
+            "selector": "#choose-c",
+            "action": "expand",
+            "value": "5"
+          }
+        ]
+      }
+    ],
+    "description": "用求根公式解一元二次方程，再从抛物线上观察根的位置。"
+  }
+}
