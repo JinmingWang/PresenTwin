@@ -10,7 +10,7 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://github.com/JinmingWang/PresenTwin/raw/refs/heads/main/PresenTwin.html">Download the single-file app</a>
 </p>
 
-PresenTwin is a browser-based presentation tool for HTML pages. Present a lesson, interactive chart, demo, or prototype from a presenter window, while a separate audience window follows your page. Pin private speaking notes beside the content they explain and bring them up as you interact. The app itself is a single HTML file: open it in a desktop browser to get started.
+PresenTwin is a browser-based presentation tool for HTML pages. Present a lesson, interactive chart, demo, or prototype from a presenter window, while a separate audience window syncs everything on your presenter page. Pin private speaking notes beside the content they explain and bring them up as you interact. The app itself is a single HTML file: open it in a desktop browser to get started.
 
 ## Why present with the web?
 
