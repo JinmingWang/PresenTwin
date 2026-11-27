@@ -1,81 +1,85 @@
-# PresenTwin
-
 <p align="center">
   <img src="assets/presentwin.png" width="224" alt="PresenTwin logo">
 </p>
+<h1 align="center">PresenTwin</h1>
 
-**English** · [简体中文](README.zh-CN.md)
+<p align="center">
+  <strong>Turn interactive web pages into presentations, with your notes right where you need them.</strong>
+</p>
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://github.com/JinmingWang/PresenTwin/raw/refs/heads/main/PresenTwin.html">Download the single-file app</a>
+</p>
 
-PresenTwin turns an existing HTML page into a two-window presentation. Place private notes next to the material you will discuss. The audience window follows the page as you interact with it.
+PresenTwin is a browser-based presentation tool for HTML pages. Present a lesson, interactive chart, demo, or prototype from a presenter window, while a separate audience window follows your page. Pin private speaking notes beside the content they explain and bring them up as you interact. The app itself is a single HTML file: open it in a desktop browser to get started.
 
-## Open PresenTwin
+## Why present with the web?
 
-Open [PresenTwin.html](PresenTwin.html) in a desktop browser. On GitHub, use **Download raw file**, then double-click the downloaded file. The app, its Field guide, and both language versions of the quadratic formula lesson are included. You can also serve the same file from a static HTTP server.
+Traditional presentation tools make static slides easy, but their built-in formats and editing models can put a low ceiling on what a presentation can express and how an audience can interact with it. Rich visualizations, live controls, and custom behavior can be awkward to build or fit into a slide.
 
-Use the language selector in the library sidebar, or open **Workspace** beside **Library** in the editor. Choose **English** or **简体中文**. The browser remembers your choice. Imported pages, project titles, descriptions, and notes retain their original language.
+The web offers a different canvas: HTML, CSS, JavaScript, and SVG can combine design, animation, and interaction in the same page. In the LLM era, more people can use AI to help create and refine attractive, interactive web pages without writing every line themselves. PresenTwin makes those pages practical to present: you keep the expressive power of the web and gain a separate audience view and private, contextual notes.
 
-## Beginner tutorial
+| | Traditional presentation tools | Web presentations with PresenTwin |
+| --- | --- | --- |
+| Visuals and interaction | Often constrained by the editor and its slide model | Design and interaction can be built with web technologies |
+| Working with code | Code and custom behavior can be difficult to integrate or maintain | Work directly with HTML, CSS, JavaScript, and SVG |
+| Custom features | Complex interactions may require workarounds or external tools | Build controls, visualizations, and behavior into the page |
+| AI-assisted creation | Proprietary formats and editor workflows can be harder for AI to work with | AI can help generate and revise web code; import the resulting page |
+| Presenting | Presenter tools depend on the application | Separate audience view, with private notes linked to the page |
 
-Choose **Start tutorial** in the library. The nine lessons cover writing and repairing notes, giving a talk, sharing an audience window in Meet, Zoom or Teams, and using a projector. Practice notes last until you leave or restart the lesson. The **Field guide** contains the same steps. Open the [printable English guide](guides/tutorial.en.html) in a browser to read it offline or print it.
+PresenTwin does not generate pages with AI; use your preferred tools to create them, then import them. Compatibility depends on the page and its resources; see [Page compatibility](#page-compatibility).
 
-## Prepare and present
+## Built for presenting interactive pages
 
-1. Open **Import presentation**. For a website, paste its full HTTP or HTTPS address into **Page URL** and choose **Link URL**. For a standalone local page, choose **Link HTML file**. For a page with local assets, choose **Link folder** and select the entry HTML file. PresenTwin reads the current source each time you open the project. You can also start with **The quadratic formula** in the library.
-2. Check the project card. The title comes from the HTML title or filename, and the description is optional. Under **More options**, choose **Edit project details** to change the title or description.
-3. Choose **Prepare**, then **Add note**, and click where you want the cue. Enter the text in the **Notes** sidebar on the right and save it. Click a numbered pin to reopen the sidebar and scroll to its highlighted, editable entry. Drag a saved pin to reposition it. Click the open note heading or pin again to discard that note’s unsaved edits and collapse it.
-4. Choose the note’s initial state, expanded or collapsed. Choose **Add operation**. Pick an item on the page, change a setting and confirm it, press or select a key, or scroll to a spot and choose **Use this position**. Each operation expands or collapses that note. For example, pick a chart’s Show results button to expand a note and its Next button to collapse it. The pin can sit beside the chart, separately from either button.
-5. Choose **Present**, allow the audience pop-up, and move it to the second display. The editing sidebar disappears. Click a pin to toggle its note in place. Each note works independently, so several can remain open at once. Page interactions can also trigger the saved operations. The audience sees the synchronized page. End the session to edit or move a note.
+- **Two views, one presentation.** Operate the page in the presenter window while the audience window follows its content, controls, and scrolling. Project or share only the audience window.
+- **Notes in context.** Pin private cues beside the content they explain. Open them manually or use clicks, control values, keypresses, and scroll positions to trigger them.
+- **Bring your own page.** Import an HTML file, a folder with local assets, or a public page URL. Update the source as your presentation evolves and repair note targets if the page changes.
+- **Portable and local-first.** The app, examples, and guide are bundled in one file and work offline. Projects live in your browser; export or back up their annotations as JSON.
+- **Learn by doing.** A built-in interactive example and nine-lesson tutorial help you get started. The interface and guide are available in English and Simplified Chinese.
 
-The **Field guide** in the app explains how to set up note operations, page compatibility, and backups in both languages.
-
-## Keep your projects
-
-The library stores notes, project details and a source reference in this browser’s IndexedDB. Each project’s saved annotations are in its `notes` array in the `projects` store of the `presentwin-library` database. When available, the browser remembers a read-only file or folder handle. If it needs permission again, approve read access. If the source moves or your browser asks you to select it again, use **Reconnect source** and choose the current file or folder.
-
-Reopen a project to load changes from disk or the web. URL links need a connection and a site that allows the browser to read its HTML (CORS). The page is fetched without login credentials. If the address changes, use **More options → Reconnect source** to update it and keep your notes. A red note with a warning beside its number has a location or operation that can no longer be matched. Open it and use **Place again** for the pin or choose a new target or setting for the highlighted operation. Save the note to keep the repair.
-
-Choose **Annotation backups → Choose folder** in the library sidebar to turn on automatic JSON backups. Select the existing `annotations/` folder beside `PresenTwin.html`, or its parent to create it. Allow write access. PresenTwin writes one `*.presentwin.json` file per project and updates that same file on each save, including after a rename. The bundled starter notes have their own file. Deleting a library project leaves its backup on disk.
-
-In another browser, open **Annotation backups → Restore from JSON** and select one or more backup files. Each becomes a project in that browser. URL projects reopen from their saved addresses. For a linked local page, keep its original file or folder and reconnect it when prompted. If a browser asks for folder permission again, choose **Back up now** to retry pending writes.
-
-**More options → Export project** saves the notes, project details and source reference as JSON. For a URL project, import the JSON to reopen the saved address and its notes. For a local project, also take the original file or folder and reconnect it. The built-in lesson and older projects with embedded pages still open and export with their page.
-
-## How it works
-
-PresenTwin has two stages. During preparation, the presenter imports a web page made with external tools and adds prompts to it. During presentation, the presenter controls the page in one window and the audience follows it in another. This workflow supports interactive pages built with ordinary web tools or generated with a language model.
-
-The presenter page runs inside a sandboxed frame. The synchronization bridge copies its visible document and control values, removes active content, and sends updates to the audience window. The audience view uses the presenter’s viewport dimensions and scales to fit the second display. The presenter interface holds the private annotation layer.
-
-## Source and development
-
-| Location | Contents |
+| Presenter window | Audience window |
 | --- | --- |
-| `app/` | Library, note-placement tools and editing sidebar, import helpers, synchronization bridge, interface text, guide, styles, and page template |
-| `examples/` | Standalone [quadratic formula lesson](examples/QuadraticFormula.html) and its [Chinese version](examples/QuadraticFormula.zh-CN.html) |
-| `annotations/` | Bundled starter notes and, when selected as the backup folder, private per-project JSON backups |
-| `scripts/build.mjs` | Builds the portable HTML file from the source and bundled examples |
-| `tests/` | Local test suites, excluded from Git |
-| [TODO.md](TODO.md) | Implementation checklist and platform acceptance testing assigned to Jimmy |
+| ![The presenter sees a private note beside an interactive quadratic graph.](assets/readme/presenter.en.png) | ![The audience sees the same graph and slider without the private note.](assets/readme/audience.en.png) |
 
-Choose **Present** on **The quadratic formula**. Click **Formula**. Press **Right Arrow (→)** once for the discriminant and again for the substitution. Each step has a private speaking cue. After the last cue, click **Roots**. Move the **Constant c** slider from 3 to 4 to 5 to see the parabola cross, touch, and clear the horizontal axis. Each case has a private speaking cue. The lesson works offline.
+In the built-in lesson, moving *c* from 3 to 4 brings two roots together and opens a private cue about the double root.
 
-`app/model.js` defines project records, IndexedDB transactions, library filters, and note rules. Each note stores its initial state and operations. The presenter window tracks its current expanded state separately during a session. To add a trigger, extend `RULES`, implement its behavior in `ruleMatches`, and connect the corresponding event in `app/bridge.js`.
+## Get started
 
-## Build and verify
+1. Download [PresenTwin.html](https://github.com/JinmingWang/PresenTwin/raw/refs/heads/main/PresenTwin.html) and open it in a desktop browser.
+2. In the library, choose **Present** on **The quadratic formula** and allow the audience pop-up. Place the windows side by side, or project or share the audience window.
+3. In the presenter window, click **Roots** and move **Constant c** from **3 → 4 → 5**. Watch the graph change and the corresponding private cues open.
 
-Run from the repository root with Node.js 20 or later.
+For a guided walkthrough, choose **Start tutorial** in the library. You can also read the [printable English guide](guides/tutorial.en.html).
+
+## Present your own page
+
+1. Choose **Import presentation** and link an HTML file, a folder of local assets, or a public page URL. For a folder, select its entry HTML file.
+2. Choose **Prepare → Add note**, click beside the content you want to explain, write your cue, and save.
+3. Use **Add operation** to open or close a note on a click, control value, keypress, or scroll position. You can also click a pin manually during the presentation.
+4. Choose **Present**, then move the audience window to a projector or share it in your meeting.
+
+![The preparation view shows a numbered pin beside the formula and a private note in the sidebar.](assets/readme/prepare.en.png)
+
+Try asking students to predict a graph before moving a slider, explaining assumptions as you switch a chart's scenario, or keeping feedback questions beside the controls of a prototype.
+
+## Keep and move your work
+
+Projects are stored in the current browser's IndexedDB. Choose **Annotation backups → Choose folder** and grant write access to keep an updated JSON backup for each project. Deleting a library project does not delete its backup. Use **Restore from JSON** or **More options → Export project** to move work to another browser. For local projects, keep the original HTML file or asset folder and reconnect it when prompted.
+
+PresenTwin reads the current source each time you open a project. If a file moves or a URL changes, use **More options → Reconnect source**. A red warning identifies changed pin or operation targets; use **Place again** or select a new target and save.
+
+## Page compatibility
+
+Standalone pages using HTML, CSS, JavaScript, and SVG are a good fit. Folder import includes local assets referenced by HTML or CSS; bundle module dependencies and runtime requests first. Public URLs require a connection and cross-origin read permission (CORS); requests do not include login credentials.
+
+The presenter page runs in an isolated frame. PresenTwin copies visible document content and control values to the audience view, removes active content from the copy, and scales it to the display. Some content, including embedded sites, page storage, shadow DOM, audio, and protected media, needs presentation-specific integration. Readable canvas and video frames are sampled, and CSS animation playback can vary between displays. See **Field guide → Page compatibility** in the app for details.
+
+## Build from source
+
+The app source is in [app/](app/), with standalone [examples](examples/) and separate [starter annotations](annotations/). With Node.js 20 or later, run from the repository root:
 
 ```sh
 node scripts/build.mjs
 node scripts/build.mjs --check
 ```
 
-If you have the local test files, run `node tests/model.test.cjs` for the model checks. For browser checks, install Playwright as a development tool and set up Chromium. The portable app runs without these development dependencies.
-
-```sh
-npm install --no-save --package-lock=false playwright
-npx playwright install chromium
-node tests/browser.cjs
-```
-
-Set `PLAYWRIGHT_MODULE` to use an existing Playwright installation and `CHROME_BIN` to use a particular Chrome executable. The browser test uses a fresh profile and removes temporary project files. To keep reference screenshots, set `PT_SCREENSHOTS` to an existing output directory.
+For the optional local test suites, run `node tests/model.test.cjs` for model checks and `node tests/browser.cjs` for browser tests. The browser suite requires Playwright and Chromium; set `PLAYWRIGHT_MODULE` or `CHROME_BIN` to use an existing installation.
