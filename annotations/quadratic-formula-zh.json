@@ -1,0 +1,194 @@
+[
+  {
+    "id": "example-equation",
+    "text": "什么样的 x 能让等式左边等于零？x² 前面省略了系数 1。中间一项是负四乘以 x，所以 b 是 −4，负号也要算进去。最后一项是常数 c。点击“公式”。",
+    "position": {
+      "anchor": "#example-equation",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#equation",
+        "action": "expand",
+        "value": ""
+      },
+      {
+        "trigger": "click",
+        "selector": "#formula",
+        "action": "collapse",
+        "value": ""
+      },
+      {
+        "trigger": "click",
+        "selector": "#roots",
+        "action": "collapse",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "general-formula",
+    "text": "这就是求 x 的公式。± 表示要分别算一次加法和一次减法。两次计算的根号里都是同一个数，我们用希腊字母 Δ 表示它。按向右方向键（→）。",
+    "position": {
+      "anchor": "#reveal-delta",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#formula",
+        "action": "expand",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "discriminant",
+    "text": "这一行算的是判别式 Δ。负四的平方是十六，再从十六里减去四乘以当前常数 c 的值。等号右边得到的数，就是接下来要放进根号里的数。按向右方向键（→）。",
+    "position": {
+      "anchor": "#reveal-substitution",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#reveal-delta",
+        "action": "expand",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "substitution",
+    "text": "现在数字都代进来了。分子开头是正四，因为 b 是负四，取相反数就得到正四。分母是二，因为 a 是一。根号里的数能告诉我们，这个方程有什么样的根吗？点击“根”。",
+    "position": {
+      "anchor": "#substituted-formula",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#reveal-substitution",
+        "action": "expand",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "two-roots",
+    "text": "两个解分别是一和三。我们用三来验算：九减十二再加三，刚好等于零。所以横轴上 x 等于三的位置就是一个交点。如果常数项再大一点，交点会怎么变？把“常数项 c”滑块调到 4。",
+    "position": {
+      "anchor": "#two-roots",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#roots",
+        "action": "expand",
+        "value": ""
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "expand",
+        "value": "3"
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "collapse",
+        "value": "4"
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "collapse",
+        "value": "5"
+      }
+    ]
+  },
+  {
+    "id": "double-root",
+    "text": "抛物线的最低点上移了，正好在 x 等于二的位置碰到横轴。零的平方根是零，加零和减零得到同一个答案。把“常数项 c”滑块调到 5。",
+    "position": {
+      "anchor": "#double-root",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#roots",
+        "action": "expand",
+        "value": ""
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "collapse",
+        "value": "3"
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "expand",
+        "value": "4"
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "collapse",
+        "value": "5"
+      }
+    ]
+  },
+  {
+    "id": "no-roots",
+    "text": "现在抛物线和横轴之间有了空隙。还有哪个实数 x 能让函数值等于零吗？图像和求根公式给出了相同的答案。随着常数项变大，两个交点合成了一个，最后连这个交点也消失了。",
+    "position": {
+      "anchor": "#no-roots",
+      "x": 0.94,
+      "y": 0.75
+    },
+    "initiallyExpanded": true,
+    "operations": [
+      {
+        "trigger": "click",
+        "selector": "#roots",
+        "action": "expand",
+        "value": ""
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "collapse",
+        "value": "3"
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "collapse",
+        "value": "4"
+      },
+      {
+        "trigger": "input",
+        "selector": "#choose-c",
+        "action": "expand",
+        "value": "5"
+      }
+    ]
+  }
+]

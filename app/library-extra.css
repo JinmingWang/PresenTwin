@@ -1,0 +1,52 @@
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 580px) {
+  .topbar-controls .online {
+    display: none;
+  }
+}
+
+.url-link {
+  margin: 14px 0;
+}
+.url-link > div {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.url-link .field {
+  margin: 0 0 5px;
+}
+.url-link input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 7px 9px;
+  font: inherit;
+}
+
+.file-name,
+#dialog > p {
+  overflow-wrap: anywhere;
+}
+.file-name {
+  max-width: 100%;
+}
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+#backup-problem {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 12;
+  background: #ffded4;
+  color: #782720;
+}

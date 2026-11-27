@@ -1,0 +1,28 @@
+# Local development dependencies and browser test output
+node_modules/
+/test-results/
+/playwright-report/
+/screenshots/
+npm-debug.log*
+
+# Local test suites and colocated test files
+tests/
+test/
+__tests__/
+*.test.*
+*.spec.*
+
+# Exported projects can contain private presenter notes
+*.presentwin.json
+
+# Local configuration and credentials
+/.aws/
+.env
+.env.*
+!.env.example
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+
+TODO*

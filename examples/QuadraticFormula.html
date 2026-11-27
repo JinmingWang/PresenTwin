@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The quadratic formula</title>
+<meta name="description" content="Solve a quadratic equation and see how its roots appear on a parabola.">
+<style>
+:root { color-scheme:light; --ink:#1c352e; --muted:#4f665e; --teal:#075e51; --paper:#faf9f4; --line:#bfcfc3; --axis:#647970; --rust:#973d26; }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--paper); font:1rem/1.5 'Source Sans 3',system-ui,sans-serif }
+main { margin:auto; max-width:78rem; padding:clamp(16px,3.5vw,52px) }
+header { border-bottom:2px solid var(--teal); padding-bottom:14px }
+h1,h2,.math { font-family:'STIX Two Text',Georgia,serif; font-weight:normal }
+h1 { font-size:clamp(2rem,4.2vw,3.6rem); letter-spacing:-.045em; margin:0 0 .35em; line-height:1.1 }
+nav { display:flex; gap:6px; flex-wrap:wrap }
+button,input { font:inherit; color:var(--ink); cursor:pointer }
+button { border:1px solid var(--line); border-radius:5px; background:transparent; padding:6px 16px }
+button[aria-current=step] { background:var(--teal); border-color:var(--teal); color:white }
+button:focus-visible,input:focus-visible { outline:3px solid var(--rust); outline-offset:3px }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(20px,4vw,64px); align-items:start; margin-top:clamp(20px,4vh,48px) }
+h2 { font-size:clamp(1.7rem,3vw,2.7rem); line-height:1.1; margin:0 0 .45em; letter-spacing:-.03em }
+p { margin:.6em 0; max-width:48ch }
+.math { font-size:clamp(1.6rem,3.8vw,3.4rem); color:var(--teal); margin:.42em 0; line-height:1.25 }
+.fraction { display:inline-flex; vertical-align:middle; flex-direction:column; align-items:stretch; text-align:center; font-size:.78em }
+.fraction > span:first-child { border-bottom:1.5px solid; padding:0 .18em .08em }
+.values { display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none }
+.values li { background:#e8efe7; padding:5px 12px; border-radius:3px }
+figure { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff }
+figcaption { padding:8px 16px; font:1.2rem Georgia,serif; border-bottom:1px solid var(--line) }
+svg { display:block; width:100%; max-height:50vh; min-height:180px }
+input[type=range] { width:min(14rem,55vw); accent-color:var(--teal) }
+.constant-control { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:.8em 0 }
+.constant-control output { font-variant-numeric:tabular-nums; font-weight:700 }
+.formula-next { margin:.4em 0; color:var(--teal) }
+[hidden] { display:none !important }
+@media(max-width:620px) { .layout { grid-template-columns:1fr; gap:16px } svg { max-height:35vh } button { padding:5px 12px } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>The quadratic formula</h1>
+<nav aria-label="Lesson pages">
+  <button id="equation" aria-current="step" aria-controls="equation-page">Equation</button>
+  <button id="formula" aria-controls="formula-page">Formula</button>
+  <button id="roots" aria-controls="roots-page">Roots</button>
+</nav>
+</header>
+<div class="layout">
+<div>
+<section id="equation-page">
+  <h2>Read the coefficients</h2>
+  <p>A quadratic equation has the form <i>ax² + bx + c = 0</i>, with <i>a ≠ 0</i>.</p>
+  <div id="example-equation" class="math">x² − 4x + 3 = 0</div>
+  <ul class="values" aria-label="Coefficients"><li>a = 1</li><li>b = −4</li><li>c = <span id="constant">3</span></li></ul>
+  <p>Which values of <i>x</i> make the left side zero? On the graph, look for points where the curve meets the horizontal axis.</p>
+</section>
+<section id="formula-page" hidden>
+  <h2>Substitute into the formula</h2>
+  <div class="math" aria-label="x equals negative b plus or minus the square root of the discriminant, all divided by two a">
+    x = <span class="fraction"><span>−b ± √Δ</span><span>2a</span></span>
+  </div>
+  <button class="formula-next" id="reveal-delta" aria-controls="delta-step">Calculate Δ →</button>
+  <div id="delta-step" hidden>
+    <p>The discriminant is the number under the square root.</p>
+    <p id="discriminant">Δ = b² − 4ac = (−4)² − 4(1)(3) = 4</p>
+    <button class="formula-next" id="reveal-substitution" hidden aria-controls="substitution-step">Substitute Δ →</button>
+  </div>
+  <div id="substitution-step" hidden>
+    <p>Put the discriminant into the formula.</p>
+    <div class="math" id="substituted-formula">x = <span class="fraction"><span>4 ± √<span id="radicand">4</span></span><span>2</span></span></div>
+  </div>
+</section>
+<section id="roots-page" hidden>
+  <h2>Find the real roots</h2>
+  <div id="solution" class="math"></div>
+  <p id="calculation"></p>
+  <div class="constant-control">
+    <label for="choose-c">Constant <i>c</i></label>
+    <input id="choose-c" type="range" min="3" max="5" step="1" value="3">
+    <output for="choose-c" id="c-value">3</output>
+  </div>
+  <p id="two-roots">A positive discriminant gives two real roots. The curve crosses the x-axis twice.</p>
+  <p id="double-root" hidden>A zero discriminant gives a repeated root. The curve touches the x-axis at its lowest point.</p>
+  <p id="no-roots" hidden>A negative discriminant gives no real roots. The curve stays above the x-axis.</p>
+</section>
+</div>
+<figure>
+  <figcaption id="graph-label">y = x² − 4x + 3</figcaption>
+  <svg viewBox="0 0 420 280" role="img" aria-labelledby="graph-label graph-description">
+    <desc id="graph-description"></desc>
+    <defs><pattern id="grid" x="74" y="28" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M56 0 H0 V28" fill="none" stroke="#cfded3" stroke-width="1"/></pattern>
+      <clipPath id="plot"><rect x="18" y="8" width="388" height="252"/></clipPath></defs>
+    <rect x="18" y="8" width="388" height="252" fill="url(#grid)"/>
+    <path d="M18 196 H406 M74 260 V8" stroke="#647970" fill="none" stroke-width="1.5"/>
+    <g fill="#475f54" font-family="system-ui,sans-serif" font-size="12">
+      <text x="64" y="212">0</text><text x="127" y="213">1</text><text x="183" y="213">2</text><text x="239" y="213">3</text><text x="295" y="213">4</text>
+      <text x="60" y="143">2</text><text x="60" y="87">4</text>
+      <text x="408" y="199">x</text><text x="58" y="15">y</text>
+    </g>
+    <path id="parabola" clip-path="url(#plot)" fill="none" stroke="#075e51" stroke-width="3.5"/>
+    <g id="intercepts" fill="#973d26" stroke="white" stroke-width="2"></g>
+  </svg>
+</figure>
+</div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const pages = ['equation','formula','roots'];
+let page = 'equation';
+function update() {
+  const c = Number(byId('choose-c').value);
+  const delta = 16 - 4*c;
+  const realRoots = delta < 0 ? [] : delta === 0 ? [2] : [2 - Math.sqrt(delta)/2, 2 + Math.sqrt(delta)/2];
+  const polynomial = 'x² − 4x + ' + c;
+  const outcomes = ['no-roots', 'double-root', 'two-roots'];
+  for (const id of outcomes) byId(id).hidden = id !== outcomes[realRoots.length];
+  byId('constant').textContent = c;
+  byId('c-value').value = c;
+  byId('example-equation').textContent = polynomial + ' = 0';
+  byId('graph-label').textContent = 'y = ' + polynomial;
+  byId('graph-description').textContent = byId(outcomes[realRoots.length]).textContent;
+  byId('discriminant').textContent = 'Δ = b² − 4ac = (−4)² − 4(1)(' + c + ') = ' + String(delta).replace('-', '−');
+  byId('radicand').textContent = delta < 0 ? '(−4)' : delta;
+  byId('solution').textContent = realRoots.length ? 'x = ' + realRoots.join(' or x = ') : 'No real roots';
+  byId('calculation').textContent = delta > 0 ? '(4 − 2) / 2 = 1 and (4 + 2) / 2 = 3.'
+    : delta === 0 ? 'Both choices give (4 ± 0) / 2 = 2.' : 'The formula calls for √(−4), which has no real value.';
+  // One x unit is 56 pixels and one y unit is 28 pixels. This quadratic
+  // Bézier traces y = (x − 2)² + c − 4 exactly from x = −1 to x = 5.
+  const endY = 196 - 28*(c+5);
+  byId('parabola').setAttribute('d', 'M18 ' + endY + ' Q186 ' + (endY+504) + ' 354 ' + endY);
+  byId('intercepts').replaceChildren();
+  if (page === 'roots') {
+    for (const root of realRoots) {
+      const point = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      point.setAttribute('cx',74 + 56*root);
+      point.setAttribute('cy',196);
+      point.setAttribute('r',6);
+      byId('intercepts').append(point);
+    }
+  }
+}
+function showFormulaStep(step) {
+  byId('reveal-delta').hidden = step !== 0;
+  byId('delta-step').hidden = step < 1;
+  byId('reveal-substitution').hidden = step !== 1;
+  byId('substitution-step').hidden = step < 2;
+}
+byId('reveal-delta').addEventListener('click', () => showFormulaStep(1));
+byId('reveal-substitution').addEventListener('click', () => showFormulaStep(2));
+document.addEventListener('keydown', event => {
+  if (page !== 'formula' || event.key !== 'ArrowRight' || event.altKey || event.ctrlKey ||
+      event.metaKey || event.shiftKey || event.isComposing) return;
+  const next = document.querySelector('#formula-page .formula-next:not([hidden])');
+  if (!next) return;
+  event.preventDefault();
+  if (!event.repeat) next.click();
+});
+for (const id of pages) {
+  byId(id).addEventListener('click', () => {
+    page = id;
+    if (id === 'formula') showFormulaStep(0);
+    for (const step of pages) {
+      byId(step + '-page').hidden = step !== page;
+      if (step === page) byId(step).setAttribute('aria-current','step');
+      else byId(step).removeAttribute('aria-current');
+    }
+    update();
+  });
+}
+byId('choose-c').addEventListener('input',update);
+update();
+</script>
+</body>
+</html>
