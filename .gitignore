@@ -29,3 +29,4 @@ TODO*
 
 # Generated offline release installers
 /dist/
+/build/

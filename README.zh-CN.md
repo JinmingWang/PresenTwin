@@ -44,14 +44,14 @@ PresenTwin 本身不提供 AI 网页生成功能；你可以使用自己喜欢�
 
 ## 快速开始
 
-选择与你的桌面系统对应的安装包。Windows、macOS 和 Linux 便携安装包自带 x64 和 ARM64 版 Python 运行环境，安装完成后会自动打开文稿库。Debian/Ubuntu 安装包使用系统提供的 Python。
+选择与你的桌面系统对应的安装包。Windows、macOS 和 Linux 便携安装包会自动选择 x64 或 ARM64 本地程序，在浏览器中打开文稿库，并将批注保存到磁盘。安装可离线完成，无需安装语言运行环境。
 
 | 系统 | 首次安装 | 以后启动 |
 | --- | --- | --- |
 | Windows | 运行 `PresenTwin-Windows-Setup.exe`。 | 开始菜单或桌面快捷方式 |
 | macOS | 解压 `PresenTwin-macOS.zip`，打开 **Install PresenTwin.app**。 | 通过聚焦搜索，或在个人“应用程序”文件夹中打开 PresenTwin |
-| Debian 或 Ubuntu | 使用系统软件安装器打开 `PresenTwin-Linux.deb`，点击**安装**。 | 应用菜单 |
-| 其他 Linux 桌面系统（glibc） | 解压 `PresenTwin-Linux.tar.gz`，打开 **Install PresenTwin.desktop**。压缩包内也提供 `Install PresenTwin.sh`。 | 应用菜单或桌面快捷方式 |
+| Debian 或 Ubuntu | 使用系统软件安装器打开 `PresenTwin-Linux.deb`（x64）或 `PresenTwin-Linux-arm64.deb`（ARM64），点击**安装**。 | 应用菜单 |
+| 其他 Linux 桌面系统 | 解压 `PresenTwin-Linux.tar.gz`，打开 **Install PresenTwin.desktop**。压缩包内也提供 `Install PresenTwin.sh`。 | 应用菜单或桌面快捷方式 |
 
 独立安装包将应用安装在当前用户的目录中。Debian 安装包会添加系统级菜单入口，并在用户首次启动时创建个人文稿库。重新安装会更新程序，保留项目目录、批注和设置。首次打开未签名的安装包时，操作系统可能要求确认。
 
@@ -105,4 +105,6 @@ node scripts/build.mjs --check
 
 ### 构建桌面安装包
 
-构建 HTML 后运行 `python3 packaging/build.py`。打包工具需要 Python 3.12+ 和 Pillow，生成 Windows 安装程序还需要 NSIS 3（`makensis`），构建 Debian 包需要 `dpkg-deb`。工具会下载并校验固定版本的运行环境，将安装包写入 `dist/`。使用 `--platform Windows`、`--platform macOS`、`--platform Linux` 或 `--platform Debian` 可单独构建对应平台。安装包从 `packaging/starter/` 和两个示例 HTML 网页读取示例资料。也可在源码目录使用 Python 3.9+ 运行 `python3 launcher.py`。
+构建 HTML 后运行 `python3 packaging/build.py`。构建机需要 Go 1.25+、Python 和 Pillow。构建 Windows 安装程序需要 NSIS 3（`makensis`），构建 Debian 包需要 `dpkg-deb`。工具会编译各平台的本地程序，将安装包写入 `dist/`。使用 `--platform Windows`、`--platform macOS`、`--platform Linux` 或 `--platform Debian` 可单独构建对应平台。安装包从 `packaging/starter/` 和两个示例 HTML 网页读取示例资料。
+
+在 Linux 或 macOS 源码目录中运行 `cd helper && go build -o ../build/presentwin .` 即可编译本地程序。回到仓库根目录后，运行 `./build/presentwin --workspace .` 打开文稿库。在 Windows 上将输出文件名设为 `presentwin.exe`。

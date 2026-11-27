@@ -1,74 +1,26 @@
-"""Build offline desktop installers from the checked-in starter library.
+"""Cross-build PresenTwin's native helpers and offline installers.
 
-Requires Python 3.12+ (or 3.11 with tarfile extraction filters) with Pillow, and makensis for the Windows executable.
+Developer tools: Go 1.25+, Python with Pillow, NSIS for Windows and dpkg-deb
+for Debian. The installed app uses the compiled helper and the system browser.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import os
 from pathlib import Path
 import plistlib
 import shutil
 import subprocess
-import tarfile
 import tempfile
-from urllib.request import urlopen
 import zipfile
+import tarfile
 
 from PIL import Image, ImageOps
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "3.13.18+20261124"
-RUNTIMES = {
-    "Windows": {
-        "x64": ("x86_64-pc-windows-msvc", "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae"),
-        "arm64": ("aarch64-pc-windows-msvc", "cacad3e38a40d320a9c0ef604efba46b3126239eeaa7cd4ad8765af9382d7e21")},
-    "macOS": {
-        "x64": ("x86_64-apple-darwin", "bb16e167ec9e38368118ce3e43ba2c7852fea2cdba16e1852555a8997747f78a"),
-        "arm64": ("aarch64-apple-darwin", "296f0903cccda15a5c9d3d8393cd2204718aeffd9b095a00f812d75c7b1c0967")},
-    "Linux": {
-        "x64": ("x86_64-unknown-linux-gnu", "b56ceb4fc1d8f0c49b7bd4dc91cd176bad7b86a88b9fc509bae6b10b3ee36692"),
-        "arm64": ("aarch64-unknown-linux-gnu", "300d388cef58ff23f101e1a41512dc51db9adae136b138c61af9ae1b1d9703a7")}}
-BUILD_ID = "cpython-" + VERSION.replace("+", "-")
-
-
-def runtime(cache, target, digest):
-    name = f"cpython-{VERSION}-{target}-install_only_stripped.tar.gz"
-    path = cache / name
-    if not path.exists():
-        url = "https://github.com/astral-sh/python-build-standalone/releases/download/" + VERSION.split("+")[1] + "/" + name
-        with urlopen(url) as response, tempfile.NamedTemporaryFile(dir=cache, delete=False) as out:
-            temporary = Path(out.name)
-            shutil.copyfileobj(response, out)
-        if hashlib.sha256(temporary.read_bytes()).hexdigest() != digest:
-            temporary.unlink()
-            raise ValueError(f"Unexpected checksum for {name}")
-        temporary.replace(path)
-    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"Unexpected checksum for {path}")
-    return path
-
-
-def prepare(resources, platform):
-    payload = resources / "payload"
-    shutil.copytree(HERE / "starter", payload)
-    (payload / "settings.json").write_text('{\n  "projectFolder": "projects",\n  "language": "auto"\n}\n', encoding="utf-8")
-    # Ship the two public examples. The live app directory can contain personal projects.
-    for name in ("PresenTwin.html", "launcher.py", "LICENSE", "assets/presentwin.png",
-                 "examples/QuadraticFormula.html", "examples/QuadraticFormula.zh-CN.html"):
-        (payload / name).parent.mkdir(exist_ok=True, parents=True)
-        shutil.copy2(ROOT / name, payload / name)
-    with Image.open(payload / "assets/presentwin.png") as source:
-        logo = ImageOps.pad(source.convert("RGBA"), (1024, 1024))
-        if platform == "macOS":
-            logo.save(payload / "assets/PresenTwin.icns")
-        if platform == "Windows":
-            logo.save(payload / "assets/PresenTwin.ico")
-    if platform != "Debian":
-        shutil.copyfile(HERE / "RUNTIME-NOTICES.txt", payload / "RUNTIME-NOTICES.txt")
-    shutil.copy2(HERE / "install.py", resources)
-    if platform in ("macOS", "Linux"):
-        shutil.copy2(HERE / "install.sh", resources)
-        (resources / "runtime-version").write_text(BUILD_ID, encoding="ascii")
+SYSTEMS = {"Windows": "windows", "macOS": "darwin", "Linux": "linux", "Debian": "linux"}
+ARCHES = {"x64": "amd64", "arm64": "arm64"}
 
 
 def executable(path, text):
@@ -77,89 +29,129 @@ def executable(path, text):
     path.chmod(0o755)
 
 
-def build_debian(output):
+def compile_helper(system, arch, build):
+    name = "presentwin.exe" if system == "windows" else "presentwin"
+    binary = build / system / arch / name
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    flags = "-s -w"
+    if system == "windows":
+        flags += " -H=windowsgui"
+    env = dict(os.environ, GOOS=system, GOARCH=ARCHES[arch], CGO_ENABLED="0", GOTOOLCHAIN="local")
+    subprocess.run(["go", "build", "-p", "4", "-trimpath", "-buildvcs=false", "-tags=nethttpomithttp2",
+                    "-ldflags", flags, "-o", str(binary), "."], cwd=ROOT / "helper", env=env, check=True)
+    return binary
+
+
+def prepare(resources, platform, arches, build, go_root):
+    payload = resources / "payload"
+    shutil.copytree(HERE / "starter", payload)
+    (payload / "settings.json").write_text('{\n  "projectFolder": "projects",\n  "language": "auto"\n}\n', encoding="utf-8")
+    for name in ("PresenTwin.html", "LICENSE", "assets/presentwin.png",
+                 "examples/QuadraticFormula.html", "examples/QuadraticFormula.zh-CN.html"):
+        (payload / name).parent.mkdir(exist_ok=True, parents=True)
+        shutil.copy2(ROOT / name, payload / name)
+    shutil.copyfile(go_root / "LICENSE", payload / "GO-LICENSE.txt")
+    for arch in arches:
+        shutil.copytree(build / SYSTEMS[platform] / arch, resources / "helpers" / arch)
+    if platform in ("Windows", "macOS"):
+        with Image.open(payload / "assets/presentwin.png") as source:
+            logo = ImageOps.pad(source.convert("RGBA"), (1024, 1024))
+            logo.save(payload / ("assets/PresenTwin.ico" if platform == "Windows" else "assets/PresenTwin.icns"))
+    if platform != "Windows":
+        shutil.copy2(HERE / "install.sh", resources)
+
+
+def debian(output, arch, build, go_root):
     with tempfile.TemporaryDirectory() as work:
         tree = Path(work) / "debian"
         resources = tree / "usr/share/presentwin"
-        prepare(resources, "Debian")
+        prepare(resources, "Debian", [arch], build, go_root)
         desktop = tree / "usr/share/applications/PresenTwin.desktop"
         desktop.parent.mkdir(parents=True)
         desktop.write_text(
             "[Desktop Entry]\nType=Application\nName=PresenTwin\nTerminal=false\n"
-            "Exec=/usr/bin/python3 -I -B /usr/share/presentwin/install.py --system-launch\n"
+            "Exec=/usr/share/presentwin/install.sh --system-launch\n"
             "Icon=/usr/share/presentwin/payload/assets/presentwin.png\nCategories=Office;Presentation;\n",
             encoding="utf-8")
         control = tree / "DEBIAN/control"
         control.parent.mkdir()
         control.write_text(
-            "Package: presentwin\nVersion: 1.0.0\nArchitecture: all\nSection: misc\nPriority: optional\n"
+            f"Package: presentwin\nVersion: 1.0.1\nArchitecture: {ARCHES[arch]}\nSection: misc\nPriority: optional\n"
             "Maintainer: PresenTwin project <JinmingWang@users.noreply.github.com>\n"
-            "Depends: python3 (>= 3.9), xdg-utils\nHomepage: https://github.com/JinmingWang/PresenTwin\n"
+            "Depends: xdg-utils\nHomepage: https://github.com/JinmingWang/PresenTwin\n"
             "Description: Present interactive web pages with private annotations\n", encoding="utf-8")
         for path in tree.rglob("*"):
-            path.chmod(0o755 if path.is_dir() else 0o644)
-        target = output / "PresenTwin-Linux.deb"
-        subprocess.run(["dpkg-deb", "-Zxz", "--root-owner-group", "--build", tree, target], check=True)
+            path.chmod(0o755 if path.is_dir() or path.name in ("presentwin", "install.sh") else 0o644)
+        name = "PresenTwin-Linux.deb" if arch == "x64" else "PresenTwin-Linux-arm64.deb"
+        subprocess.run(["dpkg-deb", "-Zxz", "--root-owner-group", "--build", tree, output / name], check=True)
 
 
-def build(platform, cache, output, compiler):
+def mac_package(stage, package, resources, output):
+    info = dict(CFBundleIdentifier="io.github.jinmingwang.PresenTwin", CFBundleName="PresenTwin",
+                CFBundlePackageType="APPL", CFBundleExecutable="PresenTwin", CFBundleIconFile="PresenTwin.icns",
+                CFBundleVersion="2", CFBundleShortVersionString="1.0.1", LSUIElement=True)
+    (resources / "Launch.plist").write_bytes(plistlib.dumps(info))
+    executable(resources / "Launch", '#!/bin/sh\nexec "$HOME/Library/Application Support/PresenTwin/presentwin"\n')
+    info.update(CFBundleIdentifier=info["CFBundleIdentifier"] + ".setup",
+                CFBundleName="Install PresenTwin", CFBundleExecutable="Install")
+    (package / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
+    executable(package / "Contents/MacOS/Install", '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/../Resources/install.sh"\n')
+    shutil.copyfile(resources / "payload/assets/PresenTwin.icns", resources / "PresenTwin.icns")
+    with zipfile.ZipFile(output / "PresenTwin-macOS.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for file in sorted(package.rglob("*")):
+            archive.write(file, file.relative_to(stage))
+
+
+def package(platform, output, build, go_root, compiler):
     if platform == "Debian":
-        return build_debian(output)
+        for arch in ARCHES:
+            debian(output, arch, build, go_root)
+        return
     with tempfile.TemporaryDirectory() as temp:
         stage = Path(temp)
-        if platform == "macOS":
-            package = stage / "Install PresenTwin.app"
-            resources = package / "Contents/Resources"
-        elif platform == "Linux":
-            package = stage / "Install PresenTwin"
-            resources = package / "setup"
-        else:
-            resources = stage
-        prepare(resources, platform)
-        for arch, (target, digest) in RUNTIMES[platform].items():
-            archive = runtime(cache, target, digest)
-            if platform == "Windows":
-                with tarfile.open(archive) as tar:
-                    tar.extractall(resources / arch, filter="data")
-            else:
-                shutil.copyfile(archive, resources / (arch + ".tar.gz"))
+        app = stage / ("Install PresenTwin.app" if platform == "macOS" else "Install PresenTwin")
+        resources = {"macOS": app / "Contents/Resources", "Linux": app / "setup", "Windows": stage}[platform]
+        prepare(resources, platform, ARCHES, build, go_root)
         if platform == "Windows":
             shutil.copyfile(HERE / "setup.nsi", stage / "setup.nsi")
-            target = output / "PresenTwin-Windows-Setup.exe"
-            subprocess.run([compiler, "-V2", "-DOUTPUT=" + str(target), "-DVERSION=" + BUILD_ID, "setup.nsi"],
-                           cwd=stage, check=True)
+            names = {ARCHES[a].upper(): hashlib.sha256((resources / "helpers" / a / "presentwin.exe").read_bytes()).hexdigest()[:16]
+                     for a in ARCHES}
+            subprocess.run([compiler, "-V2", "-DOUTPUT=" + str(output / "PresenTwin-Windows-Setup.exe"),
+                            *[f"-D{k}={v}" for k, v in names.items()], "setup.nsi"], cwd=stage, check=True)
         elif platform == "macOS":
-            executable(package / "Contents/MacOS/Install", '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/../Resources/install.sh"\n')
-            info = dict(CFBundleIdentifier="io.github.jinmingwang.PresenTwin.setup", CFBundleName="Install PresenTwin",
-                        CFBundlePackageType="APPL", CFBundleExecutable="Install", CFBundleIconFile="PresenTwin.icns",
-                        CFBundleVersion="1", CFBundleShortVersionString="1.0", LSUIElement=True)
-            (package / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
-            shutil.copyfile(resources / "payload/assets/PresenTwin.icns", resources / "PresenTwin.icns")
-            target = output / "PresenTwin-macOS.zip"
-            with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
-                for file in sorted(package.rglob("*")):
-                    archive.write(file, file.relative_to(stage),
-                                  compress_type=zipfile.ZIP_STORED if file.suffix == ".gz" else None)
+            mac_package(stage, app, resources, output)
         else:
-            entry = package / "Install PresenTwin.desktop"
+            entry = app / "Install PresenTwin.desktop"
             shutil.copyfile(HERE / "Install.desktop", entry)
             entry.chmod(0o755)
-            executable(package / "Install PresenTwin.sh", '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/setup/install.sh"\n')
-            target = output / "PresenTwin-Linux.tar.gz"
-            with tarfile.open(target, "w:gz", compresslevel=1) as archive:
-                archive.add(package, arcname=package.name)
-        print(target, flush=True)
+            executable(app / "Install PresenTwin.sh", '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/setup/install.sh"\n')
+            with tarfile.open(output / "PresenTwin-Linux.tar.gz", "w:gz", compresslevel=9) as archive:
+                archive.add(app, arcname=app.name)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    platforms = [*RUNTIMES, "Debian"]
-    parser.add_argument("--platform", choices=platforms)
+    parser.add_argument("--platform", choices=SYSTEMS)
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
-    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/presentwin-packaging")
     parser.add_argument("--makensis", default="makensis")
     args = parser.parse_args()
-    args.cache.mkdir(parents=True, exist_ok=True)
+    platforms = [args.platform] if args.platform else list(SYSTEMS)
+    systems = sorted({SYSTEMS[p] for p in platforms})
+    go_root, host_os, host_arch = subprocess.check_output(["go", "env", "GOROOT", "GOHOSTOS", "GOHOSTARCH"], text=True).splitlines()
     args.output.mkdir(parents=True, exist_ok=True)
-    for platform in ([args.platform] if args.platform else platforms):
-        build(platform, args.cache.resolve(), args.output.resolve(), args.makensis)
+    with tempfile.TemporaryDirectory() as temp:
+        build = Path(temp) / "helpers"
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            jobs = [pool.submit(compile_helper, s, a, build) for s in systems for a in ARCHES]
+            for job in jobs:
+                job.result()
+        for arch, go_arch in ARCHES.items():
+            if host_os in systems and go_arch == host_arch:
+                binary = next((build / host_os / arch).iterdir())
+                (ROOT / "build").mkdir(exist_ok=True)
+                with tempfile.NamedTemporaryFile(dir=ROOT / "build", delete=False) as f:
+                    local = Path(f.name)
+                shutil.copy2(binary, local)
+                local.replace(ROOT / "build" / binary.name)
+        for platform in platforms:
+            package(platform, args.output.resolve(), build, Path(go_root), args.makensis)

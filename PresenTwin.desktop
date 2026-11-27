@@ -2,7 +2,7 @@
 Type=Application
 Name=PresenTwin
 Comment=Open the local presentation library
-Exec=python3 -c "from pathlib import Path; import runpy,sys; runpy.run_path(str(Path(sys.argv[1]).resolve().with_name('launcher.py')), run_name='__main__')" %k
+Exec=sh -c "root=\\"\\$(dirname \\"\\$(readlink -f \\"\\$1\\")\\")\\"; exec \\"\\$root/build/presentwin\\" --workspace \\"\\$root\\"" sh %k
 Terminal=false
 Icon=applications-office
 Categories=Office;Presentation;

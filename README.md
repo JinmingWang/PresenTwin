@@ -44,14 +44,14 @@ The English and Chinese editions each contain a six-chapter classroom lesson des
 
 ## Get started
 
-Choose the installer for your desktop. The Windows, macOS, and portable Linux installers include Python for x64 and ARM64 and open the library when setup finishes. The Debian/Ubuntu package uses the Python supplied by the distribution.
+Choose the installer for your desktop. The Windows, macOS, and portable Linux installers select the native x64 or ARM64 helper automatically. The helper opens the library in your browser and saves annotations to disk. Setup works offline and requires no separate runtime installation.
 
 | Desktop | Open once | Open PresenTwin afterwards |
 | --- | --- | --- |
 | Windows | Run `PresenTwin-Windows-Setup.exe`. | Start menu or Desktop shortcut |
 | macOS | Extract `PresenTwin-macOS.zip` and open **Install PresenTwin.app**. | Spotlight or **PresenTwin** in your user Applications folder |
-| Debian or Ubuntu | Open `PresenTwin-Linux.deb` in your software installer and choose **Install**. | Applications menu |
-| Other Linux desktops (glibc) | Extract `PresenTwin-Linux.tar.gz` and open **Install PresenTwin.desktop**. The archive also includes `Install PresenTwin.sh`. | Applications menu or Desktop shortcut |
+| Debian or Ubuntu | Open `PresenTwin-Linux.deb` (x64) or `PresenTwin-Linux-arm64.deb` (ARM64) in your software installer and choose **Install**. | Applications menu |
+| Other Linux desktops | Extract `PresenTwin-Linux.tar.gz` and open **Install PresenTwin.desktop**. The archive also includes `Install PresenTwin.sh`. | Applications menu or Desktop shortcut |
 
 The standalone installers install for your user. The Debian package registers a system-wide menu entry and creates a library for each user on first launch. Reinstalling updates the program and preserves your project catalog, annotations, and settings. Unsigned builds may trigger an operating-system approval on first open.
 
@@ -105,4 +105,6 @@ For the optional local test suites, run `node tests/model.test.cjs` for model ch
 
 ### Build desktop installers
 
-Run `python3 packaging/build.py` after building the HTML. The packager needs Python 3.12+, Pillow, NSIS 3 (`makensis`) for Windows, and `dpkg-deb` for the Debian package. It downloads checksum-pinned runtimes and writes the installers to `dist/`. Use `--platform Windows`, `--platform macOS`, `--platform Linux`, or `--platform Debian` for one target. The release examples come from `packaging/starter/` and the two bundled HTML lessons. To run a source checkout directly, use `python3 launcher.py` with Python 3.9+.
+Run `python3 packaging/build.py` after building the HTML. The build machine needs Go 1.25+, Python with Pillow, NSIS 3 (`makensis`) for Windows, and `dpkg-deb` for Debian. The packager compiles the helper for each target and writes the installers to `dist/`. Use `--platform Windows`, `--platform macOS`, `--platform Linux`, or `--platform Debian` for one target. The release examples come from `packaging/starter/` and the two bundled HTML lessons.
+
+For a source checkout, build the helper with `cd helper && go build -o ../build/presentwin .` on Linux or macOS. From the repository root, run `./build/presentwin --workspace .`. On Windows, use `presentwin.exe` as the output filename.
