@@ -47,9 +47,11 @@ def prepare(resources, platform, arches, build, go_root):
     shutil.copytree(HERE / "starter", payload)
     (payload / "settings.json").write_text('{\n  "projectFolder": "projects",\n  "language": "auto"\n}\n', encoding="utf-8")
     for name in ("PresenTwin.html", "LICENSE", "assets/presentwin.png",
-                 "examples/QuadraticFormula.html", "examples/QuadraticFormula.zh-CN.html"):
+                 "examples/showcase.html", "examples/showcase-zh.html",
+                 "examples/style.css", "examples/story-copy.js", "examples/story.js"):
         (payload / name).parent.mkdir(exist_ok=True, parents=True)
         shutil.copy2(ROOT / name, payload / name)
+    shutil.copytree(ROOT / "examples/assets", payload / "examples/assets")
     shutil.copyfile(go_root / "LICENSE", payload / "GO-LICENSE.txt")
     for arch in arches:
         shutil.copytree(build / SYSTEMS[platform] / arch, resources / "helpers" / arch)

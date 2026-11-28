@@ -12,9 +12,11 @@ function editProjectDetails(project) {
     <div id="entries"></div>
     <label class="field">${L('Annotation path', '批注路径')}<input required name="annotationPath" value="${safe(project?.annotationPath || 'annotations/' + id + '.json')}"></label>
     <p>${L('HTML paths start at the app folder. Annotation paths start at the project folder.', 'HTML 路径相对于应用文件夹，批注路径相对于项目文件夹。')}</p>
+    ${presentationSizeFields(project?.presentationSize)}
     <div class="dialog-actions"><button type="button" class="btn" data-close>${L('Cancel', '取消')}</button><button class="btn primary">${L('Save changes', '保存更改')}</button></div>
     </form>`);
   const form = $('form', dialog), fields = form.elements;
+  const readSize = bindPresentationSize(form);
   fields.source.oninput = () => { external = null; assetRoot = undefined; $('#entries').replaceChildren(); };
   async function useSource(source, handle) {
     const location = await sourceLocation(source, handle);
@@ -51,6 +53,9 @@ function editProjectDetails(project) {
     try {
       const row = {id, title:fields.title.value.trim(), description:fields.description.value.trim(),
         source:validateSource(fields.source.value), external, assetRoot, annotationPath:annotationPath(fields.annotationPath.value)};
+      const size = readSize();
+      if (size && (size.width !== project?.presentationSize?.width || size.height !== project?.presentationSize?.height))
+        row.presentationSize = size;
       if (!project || row.source !== project.source || row.external !== (project.external || null) || assetRoot !== project.assetRoot) {
         const page = await loadProjectPage(row, new AbortController().signal);
         if (!row.title) row.title = page.title;

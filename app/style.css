@@ -123,7 +123,8 @@ h3 {
 }
 .brand {
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  gap: 5px;
   justify-content: start;
   color: var(--ink);
   font-size: 1.52rem;
@@ -275,6 +276,7 @@ h3 {
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
@@ -282,6 +284,11 @@ h3 {
   border-bottom: 1px solid var(--line);
   padding: 14px 0;
   margin-bottom: 20px;
+}
+.project-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .toolbar h2 {
   display: flex;
@@ -403,9 +410,9 @@ h3 {
   min-width: 0;
 }
 .card-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid #d7dbce;
@@ -413,35 +420,7 @@ h3 {
 .card-actions .btn {
   font-size: 0.85rem;
   min-height: 34px;
-  padding: 5px 10px;
-}
-.card-actions .prepare {
-  background: #e9efdd;
-  border-color: #a6b499;
-}
-.card-actions .more {
-  margin-left: auto;
-}
-.more-menu {
-  position: absolute;
-  z-index: 4;
-  right: 16px;
-  bottom: 48px;
-  border: 1px solid #a1ab99;
-  background: white;
-  padding: 4px;
-  box-shadow: 0 5px 14px #28332b25;
-  border-radius: 4px;
-  min-width: 150px;
-}
-.more-menu button {
-  display: block;
-  width: 100%;
-  padding: 8px 11px;
-  text-align: left;
-}
-.more-menu button:hover {
-  background: #edf1e5;
+  padding: 5px 3px;
 }
 .danger {
   color: #873929;
@@ -792,15 +771,10 @@ label.field {
   .hero p {
     font-size: 0.9rem;
   }
-  .hero .primary {
-    font-size: 0.84rem;
-    padding: 8px 10px;
-  }
   .hero h1 {
     font-size: clamp(2rem, 6vw, 3.25rem);
   }
   .toolbar {
-    flex-wrap: wrap;
     gap: 9px;
     padding: 11px 0;
   }
@@ -874,13 +848,11 @@ label.field {
   box-shadow: 0 0 0 #354236;
   transform: translate(2px, 2px);
 }
-.btn.primary,
-.card-actions .btn.prepare {
+.btn.primary {
   background: var(--green);
   border-color: #29372a;
 }
-.btn.primary:hover,
-.card-actions .btn.prepare:hover {
+.btn.primary:hover {
   background: #c4ee75;
 }
 .card {
@@ -892,8 +864,7 @@ label.field {
   border-color: #909e86;
   box-shadow: 1px 1px 0 #a6b19e;
 }
-.icon-btn.on,
-.card-actions .more[aria-expanded='true'] {
+.icon-btn.on {
   border: 1px solid #53634d;
   background: #e1eccd;
   box-shadow: 1px 1px 0 #53634d;

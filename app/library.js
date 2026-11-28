@@ -10,8 +10,7 @@ let toastTimer,
   audience = null,
   live = false,
   stageReady = false,
-  lastFrame = null,
-  menu = null;
+  lastFrame = null;
 const safe = escapeHtml;
 function tell(message) {
   $('#toast').textContent = message;
@@ -54,8 +53,7 @@ function nav(id, name, label, count) {
 function renderLibrary() {
   const settings = section === 'settings';
   const guide = section === 'guide';
-  const learning = section === 'tutorial';
-  const title = settings ? L('Settings', '设置') : learning ? L('Learn PresenTwin', '学习 PresenTwin') : guide
+  const title = settings ? L('Settings', '设置') : guide
     ? L('Field guide', '使用指南')
     : section === 'starred'
       ? L('Starred presentations', '已收藏的演示')
@@ -65,17 +63,17 @@ function renderLibrary() {
   const guideLabel = L('Field guide', '使用指南');
   const searchLabel = L('Search projects', '搜索项目');
   document.title = 'PresenTwin · ' + title;
-  app.innerHTML = `<div class="shell"><aside class="rail"><button class="brand" data-nav="all" aria-label="${L('PresenTwin library', 'PresenTwin 演示文稿库')}"><img class="brand-mark" src="${BRAND_ICON}" width="36" height="36" alt="">PresenTwin</button>
+  app.innerHTML = `<div class="shell"><aside class="rail"><button class="brand" data-nav="all" aria-label="${L('PresenTwin library', 'PresenTwin 演示文稿库')}"><img class="brand-mark" src="${BRAND_ICON}" width="80" height="80" alt=""><span>PresenTwin</span></button>
     <div class="rail-group"><div class="eyebrow">${workspace}</div><nav class="nav" aria-label="${workspace}">${nav('all', 'library', L('All projects', '全部项目'), projects.length)}${nav('starred', 'star', L('Starred', '已收藏'), projects.filter((p) => p.favorite).length)}</nav></div>
     <div class="rail-group"><div class="eyebrow">${resources}</div><nav class="nav" aria-label="${resources}">${nav('guide', 'book', guideLabel)}${nav('settings', 'grid', L('Settings', '设置'))}</nav></div>
     ${languageControl()}<div class="rail-foot">${icon('terminal', 15)} PresenTwin / v1.0</div></aside>
-    <main class="workspace"><header class="topbar"><div class="crumb">${icon('terminal', 16)} ${workspace} <span>/</span><b>${settings ? L('Settings', '设置') : learning ? L('Tutorial', '教程') : guide ? L('Guide', '指南') : section === 'starred' ? L('Starred', '已收藏') : L('Library', '文稿库')}</b></div><div class="topbar-controls"><div class="online"><i></i> ${L('Local workspace', '本地工作区')}</div></div></header>
-    <div class="content ${guide ? 'guide' : ''}"><div class="hero"><div><div class="eyebrow">${guide ? L('Documentation', '文档') : L('Presentation studio', '演示工作室')}</div><h1>${title}</h1><p>${settings ? L('Choose the local folder for your project catalog.', '选择用于存放项目目录的本地文件夹。') : learning ? L('Choose a lesson. Practice notes last until you leave or restart the lesson.', '选择一节课。练习批注会保留到你离开或重新开始本课时。') : guide ? L('A reference for preparing and presenting web pages.', '了解如何准备并演示网页。') : L('Manage your web pages, presenter notes, and live sessions.', '管理演示网页、演讲批注和现场演示。')}</p></div>
-    ${guide || learning || settings ? '' : `<div class="hero-actions"><button class="btn" data-tutorial-home>${icon('book',15)} ${L('Start tutorial','开始教程')}</button><button class="btn primary" id="import">${icon('upload')} ${L('Add project', '添加项目')}</button></div>`}</div>
+    <main class="workspace"><header class="topbar"><div class="crumb">${icon('terminal', 16)} ${workspace} <span>/</span><b>${settings ? L('Settings', '设置') : guide ? L('Guide', '指南') : section === 'starred' ? L('Starred', '已收藏') : L('Library', '文稿库')}</b></div><div class="topbar-controls"><div class="online"><i></i> ${L('Local workspace', '本地工作区')}</div></div></header>
+    <div class="content ${guide ? 'guide' : ''}"><div class="hero"><div><div class="eyebrow">${guide ? L('Documentation', '文档') : L('Presentation studio', '演示工作室')}</div><h1>${title}</h1><p>${settings ? L('Choose the local folder for your project catalog.', '选择用于存放项目目录的本地文件夹。') : guide ? L('A reference for preparing and presenting web pages.', '了解如何准备并演示网页。') : L('Manage your web pages, presenter notes, and live sessions.', '管理演示网页、演讲批注和现场演示。')}</p></div></div>
     ${
-      settings ? storageSettings() : learning ? tutorialMenu() : guide
+      settings ? storageSettings() : guide
         ? guideContent()
-        : `<div class="toolbar"><h2>${L('Projects', '项目')} <span class="count" id="count"></span></h2>
+        : `<div class="toolbar"><div class="project-heading"><h2>${L('Projects', '项目')} <span class="count" id="count"></span></h2>
+    <button class="btn primary" id="import">${icon('upload')} ${L('Add project', '添加项目')}</button></div>
     <div class="tools"><label class="search">${icon('search', 16)}<input type="search" id="search" placeholder="${searchLabel}" aria-label="${searchLabel}" value="${safe(query)}"></label>
     <label class="sort">${icon('sort', 16)}<select aria-label="${L('Sort projects', '项目排序')}" id="sort"><option value="recent">${L('Last edited', '最近编辑')}</option><option value="title">${L('Title A–Z', '按标题排序')}</option></select></label></div></div>
     <div id="listing"></div>`
@@ -87,7 +85,6 @@ function renderLibrary() {
       (b.onclick = () => {
         section = b.dataset.nav;
         query = '';
-        menu = null;
         renderLibrary();
       })
   );
@@ -108,12 +105,10 @@ function renderLibrary() {
     });
     return;
   }
-  bindTutorialLinks();
-  if (guide || learning) return;
+  if (guide) return;
   $('#import').onclick = () => editProjectDetails();
   $('#search').oninput = (e) => {
     query = e.target.value;
-    menu = null;
     renderCards();
   };
   $('#sort').value = sort;
@@ -152,22 +147,19 @@ function card(p) {
   return `<article class="card" data-id="${safe(p.id)}">
     <div class="card-body"><div class="card-title"><h3>${title}</h3><button class="icon-btn ${p.favorite ? 'on' : ''}" data-action="star" aria-label="${L('Star ', '收藏：')}${title}" aria-pressed="${p.favorite}">${icon('star')}</button></div>
     ${p.description ? `<p>${safe(p.description)}</p>` : ''}<div class="meta"><span class="file-name">${icon('code', 14)} ${safe(p.file)}</span><span>${icon('note', 14)} ${noteCount}</span></div>
-    <div class="card-actions"><button class="btn prepare" data-action="prepare">${icon('edit', 15)} ${L('Prepare', '准备')}</button><button class="btn" data-action="present">${icon('play', 14)} ${L('Present', '演示')}</button><button class="icon-btn more" data-action="more" aria-expanded="${menu === p.id}" aria-label="${L('More options for ', '更多操作：')}${title}">${icon('more')}</button></div></div>
-    ${menu === p.id ? `<div class="more-menu"><button data-action="rename">${L('Edit project details', '编辑项目信息')}</button><button data-action="delete" class="danger">${L('Delete project', '删除项目')}</button></div>` : ''}</article>`;
+    <div class="card-actions">
+      <button class="btn prepare" data-action="prepare">${L('Prepare', '准备')}</button>
+      <button class="btn" data-action="info">${L('Info', '信息')}</button>
+      <button class="btn" data-action="delete">${L('Delete', '删除')}</button>
+    </div></div></article>`;
 }
 async function cardAction(e) {
   const b = e.target.closest('[data-action]');
   if (!b) return;
   const p = projects.find((p) => p.id === b.closest('.card').dataset.id);
   const action = b.dataset.action;
-  if (action === 'more') {
-    menu = menu === p.id ? null : p.id;
-    renderCards();
-    return;
-  }
-  menu = null;
-  if (action === 'prepare' || action === 'present') {
-    await openProject(p, action === 'present');
+  if (action === 'prepare') {
+    await openProject(p);
     return;
   }
   if (action === 'star') {
@@ -179,8 +171,7 @@ async function cardAction(e) {
     renderLibrary();
     return;
   }
-  renderCards();
-  if (action === 'rename') editProjectDetails(p);
+  if (action === 'info') editProjectDetails(p);
   else if (action === 'delete')
     confirmAction(
       L('Delete project?', '删除此项目？'),
@@ -193,28 +184,31 @@ async function cardAction(e) {
         await updateCatalog(rows => rows.splice(rows.indexOf(requireRow(rows, p.id)), 1));
         await refresh();
         renderLibrary();
-      }
+      },
+      L('confirm delete', '确认删除')
     );
 }
-function confirmAction(title, description, button, action) {
-  showDialog(
-    title,
-    `<p>${safe(description)}</p><div class="dialog-actions"><button class="btn" data-close>${L('Cancel', '取消')}</button><button class="btn danger" id="confirm">${safe(button)}</button></div>`
-  );
-  $('#confirm').onclick = guard(async () => {
-    await action();
-    dialog.close();
+function confirmAction(title, description, button, action, phrase = '') {
+  const prompt = phrase ? `<label class="field"><span>${L('Type', '请输入')} <b>${safe(phrase)}</b></span>
+    <input name="confirmation" autocomplete="off" spellcheck="false" required autofocus></label>` : '';
+  showDialog(title, `<p>${safe(description)}</p><form>${prompt}<div class="dialog-actions">
+    <button type="button" class="btn" data-close>${L('Cancel', '取消')}</button>
+    <button type="submit" class="btn danger" id="confirm" ${phrase ? 'disabled' : ''}>${safe(button)}</button></div></form>`);
+  const form = $('form', dialog);
+  const field = form.elements.confirmation;
+  const submit = $('#confirm', form);
+  if (field) field.oninput = () => { submit.disabled = field.value !== phrase; };
+  form.onsubmit = guard(async event => {
+    event.preventDefault();
+    if (submit.disabled || (field && field.value !== phrase)) return;
+    submit.disabled = true;
+    if (field) field.readOnly = true;
+    try {
+      await action();
+      if (form.isConnected) dialog.close();
+    } finally {
+      if (field) field.readOnly = false;
+      submit.disabled = !!field && field.value !== phrase;
+    }
   });
 }
-document.addEventListener('click', (e) => {
-  if (menu && !e.target.closest('.more,.more-menu')) {
-    menu = null;
-    if ($('#listing')) renderCards();
-  }
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && menu) {
-    menu = null;
-    renderCards();
-  }
-});

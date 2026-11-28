@@ -34,13 +34,13 @@ PresenTwin does not generate pages with AI; use your preferred tools to create t
 - **Notes in context.** Pin private cues beside the content they explain. Open them manually or use clicks, control values, keypresses, and scroll positions to trigger them.
 - **Bring your own page.** Import an HTML file, a folder with local assets, or a public page URL. Update the source as your presentation evolves and repair note targets if the page changes.
 - **Portable and local-first.** The app, examples and guide work offline. The project catalog and notes are ordinary JSON files in the app folder.
-- **Learn by doing.** A built-in interactive example and nine-lesson tutorial help you get started. The interface and guide are available in English and Simplified Chinese.
+- **Learn by doing.** Try a two-window presentation with *Beyond the Slide* or its Chinese counterpart, *让演示动起来*. The interface and guide are available in English and Simplified Chinese.
 
 | Presenter window | Audience window |
 | --- | --- |
-| ![The presenter sees a private note beside an interactive quadratic graph.](assets/readme/presenter.en.png) | ![The audience sees the same graph and slider without the private note.](assets/readme/audience.en.png) |
+| ![Presenter window showing two waves cancelling each other.](assets/readme/presenter.en.png) | ![Audience window showing the same waves and their flat sum.](assets/readme/audience.en.png) |
 
-The English and Chinese editions each contain a six-chapter classroom lesson designed for about 20 minutes. Move a point to a root, sweep *a* through zero, and compare three forms of the same parabola. Separate coloured strips to complete a square, then use the formula to solve an equation and explain a ball’s flight. Each private note includes the words to say and the action to take while saying them.
+The [English showcase](examples/showcase.html) and [Chinese showcase](examples/showcase-zh.html) each contain six interactive scenes. Combine waves, compare two samples with the same mean, adjust a lamp, change a project schedule, explore a walking route, and take a chair apart. Fresh installations include an empty annotation file for each showcase.
 
 ## Get started
 
@@ -56,19 +56,23 @@ Choose the installer for your desktop. The Windows, macOS, and portable Linux in
 The standalone installers install for your user. The Debian package registers a system-wide menu entry and creates a library for each user on first launch. Reinstalling updates the program and preserves your project catalog, annotations, and settings. Unsigned builds may trigger an operating-system approval on first open.
 
 1. Open **PresenTwin**. Its two example projects are ready to present.
-2. In the library, choose **Present** on **The quadratic formula** and allow the audience pop-up. Place the windows side by side, or project or share the audience window.
-3. For the full lesson, start in **Introduction** and use the green button to advance each teaching step. To try the root demonstration directly, choose **Roots** and press **Play**. The motion stops at *c* = 4. Choose **Reveal Δ**, then **Play** again. Use the slider to revisit either side of the repeated root.
+2. On the **Beyond the Slide** card, choose **Prepare**. In the editor, click **Present** and allow the audience pop-up. Place the windows side by side, or share the audience window.
+3. Select **Teaching**, open **Precision controls**, and choose **Cancellation**. The two waves cancel at 180°, and the audience sees their sum flatten. Choose **Reinforcement** to bring the waves back into phase.
 
-For a guided walkthrough, choose **Start tutorial** in the library. You can also read the [printable English guide](guides/tutorial.en.html).
+Open the **Field guide** in the library sidebar for help with notes, operations, and project settings.
 
 ## Present your own page
 
-1. Choose **Add project** and link an HTML file, a folder of local assets, or a public page URL. For a folder, select its entry HTML file.
-2. Choose **Prepare → Add note**, click beside the content you want to explain, and write your cue. Drag the striped corner of its preview to resize the box. Edits save automatically.
-3. Use **Add operation** to open or close a note on a click, control value, keypress, scroll position, or when another note expands or collapses. You can also click a pin manually during the presentation.
+1. Beside the **Projects** heading, choose **Add project** and link an HTML file, a folder of local assets, or a public page URL. For a folder, select its entry HTML file.
+2. Choose **Prepare → Add note**, click beside the content you want to explain, and write your cue. Under **Pin placement**, choose **Follow element** to track moving content or **Fixed page position** to keep the pin at the same page coordinates. Drag the preview’s title bar to move the box around its pin. Drag the striped corner to resize it. Edits save automatically.
+3. Choose **Add operation**. Under **If**, select a button, slider threshold, checkbox state, text value, content visibility, scroll position, key, or another note’s state. Under **Do**, choose **Expand**, **Collapse**, **Alter**, or **Expand while true**.
 4. Choose **Present**, then move the audience window to a projector or share it in your meeting.
 
-![The preparation view shows the graph for coefficient a and its editable classroom script.](assets/readme/prepare.en.png)
+To move a note to a specific number, choose **Change note number** in that note. Choose **Rearrange Note** in Prepare to close gaps in the numbering.
+
+On first open, PresenTwin saves the size of the presenter’s page area with the note list closed. Change the width and height in **Prepare → Workspace → Project settings**. Opening the note list or resizing the window scales the page and its pins together.
+
+![The showcase in Prepare mode with the Add note button and a note count of zero.](assets/readme/prepare.en.png)
 
 Try asking students to predict a graph before moving a slider, explaining assumptions as you switch a chart's scenario, or keeping feedback questions beside the controls of a prototype.
 
@@ -80,11 +84,13 @@ If you open `PresenTwin.html` directly in Chrome or Edge, the browser asks for f
 
 The app reads `settings.json` beside `PresenTwin.html`, then opens `projects.json` in the configured project folder (default `projects/`). Choose **Settings → Project folder** to open another catalog. An empty folder starts an empty library.
 
-Use **… → Edit project details** to change a card’s title, description, HTML path or URL, and annotation path. HTML paths are relative to the app folder. Annotation paths are relative to the project folder. Notes autosave directly to that JSON file. Pointing to an existing file loads its notes. Entering a new filename copies the current notes there.
+Use **Info** to change a card’s title, description, HTML path or URL, and annotation path. HTML paths are relative to the app folder. Annotation paths are relative to the project folder. Notes autosave directly to that JSON file. Pointing to an existing file loads its notes. Entering a new filename copies the current notes there.
+
+On first open, PresenTwin saves the size of the presenter page with the note list closed. The page, pins, and note boxes scale together in Prepare and Present. To change the size, open **Workspace → Project settings** in Prepare or **Info** in the library. Enter a width and height in pixels, choose **1280 × 720 (16:9)**, or select **Use current window**, then save.
 
 To move your work, copy the app folder with its settings, catalog, annotations and source pages. Reconnect any sources outside that folder on the new computer. On upgrade, PresenTwin converts projects it finds in the previous browser library into local files.
 
-PresenTwin reads the current source each time you open a project. If a file moves or a URL changes, use **… → Edit project details**. A red warning identifies changed pin or operation targets; use **Place again** or select a new target.
+PresenTwin reads the current source each time you open a project. If a file moves or a URL changes, use **Info**. A red warning identifies changed pin or operation targets; use **Place again** or select a new target.
 
 ## Page compatibility
 
@@ -94,7 +100,7 @@ The presenter page runs in an isolated frame. PresenTwin copies visible document
 
 ## Build from source
 
-The application lives in [app/](app/). Edit the [shared lesson source](examples/quadratic/) to change both standalone pages, or edit the [English and Chinese annotations](projects/annotations/) to change the speaking notes. With Node.js 20 or later, run from the repository root:
+The application lives in [app/](app/). The two showcase pages share their scripts, styles, and local assets in [examples/](examples/). Build the app and check the generated files from the repository root with Node.js 20 or later.
 
 ```sh
 node scripts/build.mjs
@@ -105,6 +111,6 @@ For the optional local test suites, run `node tests/model.test.cjs` for model ch
 
 ### Build desktop installers
 
-Run `python3 packaging/build.py` after building the HTML. The build machine needs Go 1.25+, Python with Pillow, NSIS 3 (`makensis`) for Windows, and `dpkg-deb` for Debian. The packager compiles the helper for each target and writes the installers to `dist/`. Use `--platform Windows`, `--platform macOS`, `--platform Linux`, or `--platform Debian` for one target. The release examples come from `packaging/starter/` and the two bundled HTML lessons.
+Run `python3 packaging/build.py` after building the HTML. The build machine needs Go 1.25+, Python with Pillow, NSIS 3 (`makensis`) for Windows, and `dpkg-deb` for Debian. The packager compiles the helper for each target and writes the installers to `dist/`. Use `--platform Windows`, `--platform macOS`, `--platform Linux`, or `--platform Debian` for one target. The release examples come from `packaging/starter/` and the showcase pages and assets in `examples/`.
 
 For a source checkout, build the helper with `cd helper && go build -o ../build/presentwin .` on Linux or macOS. From the repository root, run `./build/presentwin --workspace .`. On Windows, use `presentwin.exe` as the output filename.

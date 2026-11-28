@@ -85,6 +85,7 @@ function validateCatalog(rows) {
       throw Error(L('Each project needs a unique ID and title.', '每个项目都需要唯一的 ID 和标题。'));
     ids.add(row.id);
     row.source = validateSource(row.source);
+    if (row.presentationSize != null) validatePresentationSize(row.presentationSize);
     row.annotationPath = annotationPath(row.annotationPath);
     const pathKey = row.annotationPath.toLowerCase();
     if (paths.has(pathKey)) throw Error(L('Each project needs its own annotation file.', '每个项目都需要独立的批注文件。'));
@@ -98,12 +99,12 @@ async function readCatalog(folder = appSettings.projectFolder) {
 function readNotesData(data) {
   if (!Array.isArray(data)) throw Error(L('The annotation file must contain a list of notes.', '批注文件必须包含批注列表。'));
   const ids = new Set();
-  return data.map(note => {
+  return orderNotes(data.map(note => {
     if (typeof note?.id !== 'string' || !note.id || ids.has(note.id))
       throw Error(L('Each note needs a unique ID in its annotation file.', '批注文件中的每条批注都需要唯一的 ID。'));
     ids.add(note.id);
     return normalizeNote(note, note.id);
-  });
+  }));
 }
 async function readNotes(row) {
   return readNotesData(await readJson(notesPath(row)));
@@ -121,7 +122,7 @@ async function refresh() {
     catch (error) { project.notes = []; project.noteError = error.message; }
     return project;
   }));
-  if (selected && !tutorial) selected = projects.find(p => p.id === selected.id);
+  if (selected) selected = projects.find(p => p.id === selected.id);
 }
 function requireRow(rows, id) {
   const row = rows.find(item => item.id === id);
@@ -135,6 +136,17 @@ async function updateCatalog(edit) {
     await writeJson(indexPath(), validateCatalog(rows));
     return true;
   });
+}
+async function savePresentationSize(id, requested) {
+  let size;
+  await updateCatalog(rows => {
+    const row = requireRow(rows, id);
+    // Concurrent first opens share the first saved size. Only an explicit edit replaces it.
+    size = requested ?? row.presentationSize ?? presenterWindowSize();
+    if (row.presentationSize?.width === size.width && row.presentationSize.height === size.height) return false;
+    row.presentationSize = validatePresentationSize(size);
+  });
+  return size;
 }
 async function ensureAnnotation(row, original) {
   // An existing file is selected deliberately. A new path starts with the
@@ -163,14 +175,20 @@ async function saveProjectDetails(record, isNew) {
     await ensureAnnotation(row, original);
   });
 }
-async function persistNotePatches(project, changes) {
-  await withFileLock(async () => {
+async function updateStoredNotes(project, edit) {
+  return withFileLock(async () => {
     const row = requireRow(await readCatalog(), project.id);
     if (row.annotationPath !== project.annotationPath)
       throw Error(L('The annotation path changed. Reopen the project before editing.', '批注路径已更改，请重新打开项目。'));
-    const notes = await readNotes(row);
-    for (const [id, patch] of changes) applyNoteChange({notes}, id, patch);
+    const notes = edit(await readNotes(row));
     await writeJson(notesPath(row), notes);
+    return notes;
+  });
+}
+async function persistNotePatches(project, changes) {
+  return updateStoredNotes(project, notes => {
+    for (const [id, patch] of changes) applyNoteChange({notes}, id, patch);
+    return notes;
   });
 }
 async function updateSettings(change) {

@@ -9,10 +9,15 @@ let layoutObserver,
   targetNames = new Map();
 let sidebarOpen = true,
   expanded = new Set();
+let editExpanded = new Set();
+function initialNoteState(notes) {
+  return new Set(notes.filter(visibleInitially).map(note => note.id));
+}
+let operationSession = '';
+const conditionHistory = new Map();
 let pickIndex = -1,
   pinViewport = null;
 function openEditor(project, html, pageUrl) {
-  tutorial = null;
   selected = project;
   targetNames = new Map();
   live = false;
@@ -28,30 +33,33 @@ function openEditor(project, html, pageUrl) {
   activeNote = '';
   sidebarOpen = !matchMedia('(max-width: 760px)').matches;
   noteWrites = new Map();
+  editExpanded = initialNoteState(project.notes);
   expanded = new Set();
   pickIndex = -1;
   app.innerHTML = `<main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
-    <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}</aside>
+    <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}
+    <button type="button" class="btn" id="project-settings"></button></aside>
     <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
-    <div class="editor-heading"><div><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
-    <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn primary" id="session"></button></div></div>
-    <div id="operation-help" hidden></div><section class="stage-wrap"><div class="stage-box"><iframe id="stage" sandbox="allow-scripts"></iframe>
+    <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
+    <div class="editor-guidance"><div id="operation-help" hidden></div></div>
+    <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn" id="rearrange-notes"></button><button class="btn primary" id="session"></button></div></div>
+    <section class="stage-wrap"><div class="stage-box"><div class="presentation-page"><iframe id="stage" sandbox="allow-scripts"></iframe>
     <div id="pins" class="pin-layer"></div><div id="bubbles"></div>
-    <div id="placement-layer" tabindex="0" role="button" hidden></div><div id="picker-tip"></div>
-    </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div></aside></section></main>`;
+    <div id="placement-layer" tabindex="0" role="button" hidden></div></div>
+    </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div><div id="operation-tip" popover="manual" role="tooltip"></div></aside></section></main>`;
   async function leaveEditor() {
     await finishNoteWrites();
     endLive();
     await refresh();
     layoutObserver?.disconnect();
     selected = null;
-    tutorial = null;
     draft = null;
     drag = null;
     locating = null;
     renderLibrary();
   }
   $('#leave').onclick = guard(leaveEditor);
+  $('#rearrange-notes').onclick = guard(rearrangeNotes);
   $('#retry-save').onclick = guard(finishNoteWrites);
   $('#session').onclick = () => (live ? endLive() : startLive());
   $('#manage').onclick = () => setSidebar(!sidebarOpen);
@@ -59,36 +67,42 @@ function openEditor(project, html, pageUrl) {
     setSidebar(false);
     $('#manage').focus();
   };
+  $('#project-settings').onclick = () => {
+    $('#editor-settings').hidePopover();
+    editPresentationSize(project);
+  };
   $('#add').onclick = () =>
     beginPlace({ id: newId(), text: '', initiallyExpanded: false, operations: [] }, 'new');
   bindLanguageControl(() => {
     $('#editor-settings').hidePopover();
     renderChrome();
     renderOverlay();
-    if (tutorial) {
-      translatePracticePage();
-      drawCoach();
-    }
     if (audience && !audience.closed)
       audience.postMessage({ pt: 'audience-language', language }, '*');
   });
   bindPlacement();
+  bindOperationHelp();
   const stage = $('#stage');
   stage.onload = () => {
     stageReady = true;
     configure(true);
   };
+  project.presentationSize ??= presenterWindowSize();
+  renderChrome();
+  fitPresentation();
   stage.srcdoc = stageDocument(html, pageUrl);
-  layoutObserver = new ResizeObserver(layoutOverlay);
+  layoutObserver?.disconnect();
+  layoutObserver = new ResizeObserver(fitPresentation);
   layoutObserver.observe($('.stage-box'));
 
-  renderChrome();
   renderOverlay();
 }
 function renderChrome() {
   $('#leave').innerHTML = icon('back', 15) + L('Library', '资料库');
   $('#settings').innerHTML = icon('grid', 15) + L('Workspace', '工作区');
   $('#settings-title').textContent = L('Workspace', '工作区');
+  $('#project-settings').textContent = L('Project settings', '项目设置');
+  $('#project-settings').hidden = live || !selected.annotationPath;
   $('#close-settings').setAttribute('aria-label', L('Close workspace settings', '关闭工作区设置'));
   $('#editor-settings .language-label').textContent = L('Interface language', '界面语言');
   $('#mode').textContent = live
@@ -102,6 +116,10 @@ function renderChrome() {
     : icon('play') + L('Present', '开始演示');
   $('#add').innerHTML = icon('plus', 15) + L('Add note', '添加批注');
   $('#add').hidden = live;
+  const rearrange = $('#rearrange-notes');
+  rearrange.textContent = L('Rearrange Note', '整理批注编号');
+  rearrange.title = L('Number the notes consecutively in their current order.', '按当前顺序将批注从 1 开始连续编号。');
+  rearrange.hidden = live;
   $('#manage').hidden = live;
   $('#manage').innerHTML =
     icon('note', 15) +
@@ -131,9 +149,9 @@ function openAudience() {
     'popup=yes,width=1152,height=720,resizable=yes,scrollbars=no'
   );
 }
-function startLive(reserved) {
+function startLive() {
   if (!selected || live) return;
-  const popup = reserved === undefined ? openAudience() : reserved;
+  const popup = openAudience();
   if (!popup) {
     tell(
       L(
@@ -145,9 +163,21 @@ function startLive(reserved) {
   }
   audience = popup;
   live = true;
+  operationSession = newId();
+  conditionHistory.clear();
   drag = null;
   $('#pins').classList.remove('dragging');
-  expanded = new Set(selected.notes.filter(visibleInitially).map((n) => n.id));
+  expanded = initialNoteState(selected.notes);
+  // A fresh browsing context reruns the source scripts and discards preparatory
+  // DOM, form and scroll changes. Messages from the former frame fail the source check.
+  const previousStage = $('#stage');
+  const stage = previousStage.cloneNode(false);
+  stage.onload = previousStage.onload;
+  stageReady = false;
+  pins.clear();
+  pinViewport = null;
+  targetNames.clear();
+  previousStage.replaceWith(stage);
   placement = null;
   locating = null;
   picking = false;
@@ -155,12 +185,15 @@ function startLive(reserved) {
   renderChrome();
   renderOverlay();
   configure(true);
+  applyOperations({type:'start'});
   $('#stage').focus({ preventScroll: true });
-  tutorialEvent('present');
 }
 function endLive() {
   if (!live) return;
   live = false;
+  operationSession = '';
+  conditionHistory.clear();
+  presenterKeys.clear();
   const popup = audience;
   audience = null;
   if (popup && !popup.closed) popup.close();
@@ -169,14 +202,13 @@ function endLive() {
     renderChrome();
     renderOverlay();
     configure();
-    tutorialEvent('end');
   }
 }
 setInterval(() => {
   if (live && audience?.closed) {
     endLive();
     tell(L('Audience window closed.', '观众窗口已关闭。'));
-  } else if (selected && (!stageReady || (live && !lastFrame))) configure(true);
+  } else if (live && !lastFrame) configure(true);
 }, 500);
 window.addEventListener('pagehide', () => {
   if (audience && !audience.closed) audience.close();
@@ -185,15 +217,15 @@ function stageMessage(message) {
   $('#stage')?.contentWindow.postMessage(message, '*');
 }
 function configure(refresh = false) {
-  if (!selected) return;
+  if (!selected || !stageReady) return;
   const visibleNotes = selected.notes;
   const references = [
     ...new Set(
       visibleNotes
         .flatMap((n) => [
-          n.position?.anchor || n.anchorSelector,
+          pinAnchor(n),
           ...n.operations
-            .filter((op) => op.trigger === 'scroll' || op.selector)
+            .filter((op) => isScrollTrigger(op.trigger) || op.selector)
             .map((op) => op.selector)
         ])
         .filter((ref) => typeof ref === 'string')
@@ -214,20 +246,24 @@ function configure(refresh = false) {
       )
     )
   ];
-  const capture = picking ? { token: picking.token, trigger: picking.trigger } : false;
-  stageMessage({ pt: 'config', notes, targets, references, keys, picking: capture, live, refresh });
+  const capture = picking
+    ? { token: picking.token, trigger: isScrollTrigger(picking.trigger) ? 'scroll' : picking.trigger }
+    : false;
+  const observations = new Map();
+  for (const note of visibleNotes) for (const op of note.operations) {
+    if (!hasChoice(op)) continue;
+    const kind = isScrollTrigger(op.trigger) ? 'scroll' : isVisibility(op.trigger) ? 'visibility' :
+      isControl(op.trigger) ? 'input' : null;
+    if (kind) observations.set(kind + ':' + op.selector, {kind, selector:op.selector});
+  }
+  stageMessage({pt:'config', notes, targets, references, keys, picking:capture, live, refresh,
+    session:operationSession, watched:[...observations.values()]});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
 }
 function ruleLabel(type) {
-  return {
-    click: L('Click a page item', '点击页面项目'),
-    input: L('Change a setting', '调整页面设置'),
-    scroll: L('Scroll to a position', '滚动到指定位置'),
-    key: L('Press a key', '按下一个键'),
-    note: L('Another note changes', '其他批注状态变化')
-  }[type];
+  return type === 'input' ? L('Saved control value', '已存控件值') : L(...RULES[type]);
 }
 window.addEventListener('message', (e) => {
   if (!selected) return;
@@ -254,8 +290,23 @@ window.addEventListener('message', (e) => {
   }
   if (msg.type === 'located' && locating?.token === msg.token && validPosition(msg.position))
     guard(finishPlace)(msg);
+  if (msg.type === 'placement-needed' && locating && locating.token === msg.token)
+    beginPlace(locating.note, locating.kind, locating.mode);
   if (msg.type === 'target-names' && Array.isArray(msg.names)) {
     targetNames = new Map(msg.names);
+    // Files predating picker signatures need the real control to identify their condition.
+    let changed = false;
+    for (const note of selected.notes) note.operations.forEach((op,i) => {
+      if (op.trigger !== 'input') return;
+      const el = targetNames.get(op.selector);
+      if (!el) return;
+      const kind = inputKind(el.tag, el.type, op.value);
+      if (kind === 'input') return;
+      op.trigger = kind;
+      if (draft?.id === note.id && draft.operations[i]?.trigger === 'input') draft.operations[i].trigger = kind;
+      changed = true;
+    });
+    if (changed && !live) renderSidebar();
     markInvalidNotes();
     for (const row of document.querySelectorAll('#note-list [data-entry]')) {
       const note = selected.notes.find((n) => n.id === row.dataset.entry);
@@ -263,7 +314,7 @@ window.addEventListener('message', (e) => {
         el.textContent = summaryOf(note.operations[Number(el.dataset.summary)]);
       });
       row.querySelectorAll('[data-operation] .chosen-target').forEach((el) => {
-        el.textContent = choiceLabel(
+        el.title = el.textContent = choiceLabel(
           draft.operations[Number(el.closest('[data-operation]').dataset.operation)]
         );
       });
@@ -277,8 +328,7 @@ window.addEventListener('message', (e) => {
       label: String(msg.label || ''),
       valueLabel: String(msg.valueLabel || '')
     };
-    if (tutorial) tutorialEvent('sample', {n:noteNumber(draft.id), i:pickIndex, trigger:picking.trigger, ...picking.sample});
-    if (picking.trigger === 'click') finishCapture();
+    if (pickByClick(picking.trigger)) finishCapture();
     else updateCapturePreview();
   }
   if (msg.type === 'link')
@@ -288,7 +338,7 @@ window.addEventListener('message', (e) => {
         '演示视图内无法跳转到外部页面。'
       )
     );
-  if (live && msg.type === 'action' && msg.event?.type !== 'note' && Array.isArray(msg.event?.selectors))
+  if (live && msg.session === operationSession && msg.type === 'action' && msg.event?.type !== 'note' && Array.isArray(msg.event?.selectors))
     applyOperations(msg.event);
 });
 function applyOperations(event) {
@@ -310,22 +360,47 @@ function applyOperations(event) {
   for (const cause of events) {
     for (const note of selected.notes) {
       if (cause.type === 'note' && note.id === cause.sourceNoteId) continue;
-      const op = note.operations.findLast(op =>
-        ruleMatches(op, cause) && hasChoice(op) && !brokenOperation(op)
-      );
-      if (!op || !transition(note.id, op.action === 'expand' ? 'expanded' : 'collapsed')) continue;
-      if (tutorial) tutorialEvent('fire', {n:noteNumber(note.id), trigger:op.trigger, action:op.action});
+      let open;
+      for (const candidate of note.operations) {
+        if (!hasChoice(candidate)) continue;
+        let truth = conditionResult(candidate, cause);
+        if (cause.type === 'start' && candidate.action === 'follow') {
+          if (['click','button','key'].includes(candidate.trigger)) truth = false;
+          if (candidate.trigger === 'note') truth = true; // Evaluate all source notes below.
+        }
+        if (truth == null) continue;
+        if (candidate.trigger === 'note' && candidate.action === 'follow') {
+          truth = selected.notes.some(source => source.id !== note.id &&
+            (candidate.sourceNoteId === null || candidate.sourceNoteId === source.id) &&
+            expanded.has(source.id) === (candidate.value === 'expanded'));
+        }
+        if (brokenOperation(candidate, note.id) && !(candidate.action === 'follow' && truth === false)) continue;
+        const wasTrue = conditionHistory.get(candidate);
+        conditionHistory.set(candidate, truth);
+        if (candidate.action !== 'follow' && (!truth || cause.initial)) continue;
+        if (candidate.action === 'alter' && wasTrue &&
+            !['click','button','note'].includes(candidate.trigger)) continue;
+        open = candidate.action === 'follow' ? truth : candidate.action === 'alter' ? !expanded.has(note.id) : candidate.action === 'expand';
+      }
+      if (open !== undefined) transition(note.id, open ? 'expanded' : 'collapsed');
     }
   }
   if (visited.expanded.size || visited.collapsed.size) renderOverlay();
 }
 
-window.addEventListener('keydown', (e) => {
-  if (
-    live &&
-    !e.isComposing &&
-    !e.repeat &&
-    !e.target.closest?.('select,input,textarea,button,[popover]')
-  )
-    applyOperations({ type: 'key', value: e.key, selectors: [] });
+// A press may begin inside the scaled page and end in its margins or on a note.
+for (const type of ['pointerup','pointercancel']) window.addEventListener(type, e => {
+  if (live) stageMessage({pt:'release-pointer', id:e.pointerId});
+}, true);
+const presenterKeys = new Set();
+window.addEventListener('keydown', e => {
+  if (live && !e.isComposing && !e.repeat && !e.target.closest?.('select,input,textarea,button,[popover]')) {
+    presenterKeys.add(e.key);
+    applyOperations({type:'key', value:e.key, down:true, selectors:[]});
+  }
 });
+function releasePresenterKey(key) {
+  if (presenterKeys.delete(key) && live) applyOperations({type:'key', value:key, down:false, selectors:[]});
+}
+window.addEventListener('keyup', e => releasePresenterKey(e.key));
+window.addEventListener('blur', () => { for (const key of presenterKeys) releasePresenterKey(key); });

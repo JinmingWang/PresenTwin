@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f7f2">
+<title>让演示动起来 · 六个网页互动场景</title>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="story-copy.js" defer></script>
+<script src="story.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 3v17h17M8 15v-4m5 4V6m5 9v-6"/></symbol>
+<symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5M3 7l9 5v10"/></symbol>
+<symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6 9v8h8m3-2V7h-4"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 3 7-2v15l-7 2-6-3-7 2Zm7-2v15m6-12v15"/></symbol>
+<symbol id="i-orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-35 12 12)"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol>
+<symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 6h3m3 0h10M4 12h3m3 0h10M4 18h3m3 0h10"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 10 7-10 7Z"/></symbol>
+</defs></svg>
+<header class="mast" id="top"><div class="mast-inner">
+<a class="brand" href="#top"><img src="assets/mark.svg" alt="">让演示动起来</a>
+<div class="mast-actions"><a href="#chapters" class="index-link"><svg class="icon"><use href="#i-steps"/></svg>章节目录</a><button id="present" class="present"><svg class="icon"><use href="#i-focus"/></svg><span>全屏演示</span></button></div>
+</div></header>
+<main>
+<section class="hero wrapper" aria-labelledby="page-title">
+<div class="hero-text"><div class="eyebrow"><i></i>网页互动演示</div>
+<h1 id="page-title">让演示<em>动起来</em></h1>
+<p>用 HTML、CSS 和 JavaScript 搭出的六个小场景，随手拨弄一下，就能看见里面的变化。</p>
+</div>
+<div class="hero-art" id="hero-art"><div class="art-field"></div><img src="assets/presentwin.png" alt="PresenTwin图标"><span class="register r1" aria-hidden="true"></span><span class="register r2" aria-hidden="true"></span></div>
+</section>
+<nav class="chapter-nav" id="chapters" aria-label="章节导航"><div class="nav-inner wrapper">
+<a href="#teaching" aria-current="location"><svg class="icon"><use href="#i-book"/></svg>课堂</a>
+<a href="#research"><svg class="icon"><use href="#i-chart"/></svg>研究</a>
+<a href="#product"><svg class="icon"><use href="#i-cube"/></svg>产品</a>
+<a href="#planning"><svg class="icon"><use href="#i-plan"/></svg>项目</a>
+<a href="#travel"><svg class="icon"><use href="#i-map"/></svg>导览</a>
+<a href="#studio"><svg class="icon"><use href="#i-orbit"/></svg>工作室</a>
+<span id="chapter-count" aria-hidden="true">01 / 06</span>
+</div></nav>
+<div class="chapters">
+<section class="chapter teaching" id="teaching" aria-labelledby="wave-title">
+<div class="copy"><div class="kicker"><b>01</b><span></span>课堂教学</div><h2 id="wave-title">两股波，<br><em>怎么抵消了？</em></h2><p>课上讲波的叠加时，最直观的莫过于看合成波怎么涨落。把橙色向量转到紫色向量的正对面，等长时绿线会平下来；再把尖端往圆心收，波动又会慢慢回来。</p>
+<div class="note"><span class="note-dot"></span><span id="wave-state">两股波相互增强</span></div></div>
+<div class="instrument"><div class="instrument-top"><span class="micro">示波器</span><button id="wave-play" class="play" title="暂停波形动画" aria-label="暂停波形动画"><svg class="icon"><use href="#i-pause"/></svg></button></div>
+<div class="wave-workbench"><div class="phasor">
+<svg id="vector-face" viewBox="-60 -60 120 120" aria-label="调节 B 波相位和振幅的指针盘" role="img">
+<circle r="52" fill="#252d26" stroke="#566052"/><circle r="25" fill="none" stroke="#465143" stroke-dasharray="2 4"/>
+<path d="M-48 0H48M0-48V48" stroke="#576152" stroke-dasharray="2 4"/>
+<path d="M0 0H42" stroke="#b09bff" stroke-width="2"/><line id="vector-arm" stroke="#ff9974" stroke-width="3"/>
+<circle r="3" fill="#f0ede2"/><circle id="vector-tip" r="6" fill="#ff9974" stroke="#302b25" stroke-width="2"/>
+</svg><span id="vector-value"></span></div><div class="scope"><svg id="wave-chart" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="A 波、B 波及两者叠加后的波形">
+<defs><pattern id="scope-grid" width="30" height="20" patternUnits="userSpaceOnUse"><path d="M30 0H0V20" fill="none" stroke="#42504d" stroke-width=".65"/></pattern><linearGradient id="wave-fill" x2="0" y2="1"><stop stop-color="#d1fa66" stop-opacity=".13"/><stop offset="1" stop-color="#d1fa66" stop-opacity=".01"/></linearGradient></defs>
+<rect width="600" height="160" fill="url(#scope-grid)"/><path d="M0 80h600" stroke="#66736e" stroke-dasharray="3 5"/><path id="sum-area" fill="url(#wave-fill)"/><g fill="none" stroke-linejoin="round"><path id="wave-a" stroke="#b09bff" stroke-width="2"/><path id="wave-b" stroke="#ff9974" stroke-width="2"/><path id="wave-sum" stroke="#d2ff73" stroke-width="3.2"/></g></svg></div>
+</div><div class="legend"><span style="--swatch:#b09bff">A 波</span><span style="--swatch:#ff9974">B 波</span><span style="--swatch:#d2ff73">合成波</span></div>
+<details class="settings"><summary>手动调节</summary>
+<div class="range-title"><label for="phase">相位差</label><output for="phase" id="phase-value">70°</output></div><input id="phase" type="range" min="0" max="360" value="70">
+<div class="presets"><button data-phase="0">同相叠加</button><button data-phase="180">反相叠加</button></div>
+<div class="range-title"><label for="amplitude">B 波振幅</label><output id="amplitude-out" for="amplitude"></output></div>
+<input id="amplitude" type="range" min="0" max="100" step="5" value="100">
+</details>
+</div>
+<div class="bridge" aria-hidden="true"><svg viewBox="0 0 900 34" preserveAspectRatio="none"><path id="bridge-path"/></svg></div>
+</section>
+<section class="chapter research" id="research" aria-labelledby="research-title"><div class="copy"><div class="kicker"><b>02</b><span></span>学术报告</div><h2 id="research-title">平均数一样，<br><em>差别在哪？</em></h2><p>单看平均数，两组都是 50，很容易以为没什么区别。把阈值线挪一挪，再点开数据点看看分散程度，两组真正的差异就会露出来。</p><p class="footnote">示例数据，每组 11 个观测值</p></div>
+<div class="research-panel"><div class="plot-head"><strong>观测值</strong><span class="mean-key">平均数</span></div><div class="report-canvas"><svg id="dot-plot" viewBox="0 0 520 235" role="img" aria-label="两组数据的平均数均为 50，展开数据点可以比较它们的分布。"></svg><span id="cut-flag" aria-hidden="true"></span></div><details class="settings"><summary>手动调节</summary>
+<div class="research-control"><button id="reveal" class="action" aria-expanded="false" aria-controls="dot-plot">展开数据点</button><span id="plot-caption" aria-live="polite">仅显示平均数</span></div>
+<div class="range-title"><label for="cutoff">比较阈值</label><output id="cutoff-out" for="cutoff"></output></div>
+<input id="cutoff" type="range" min="10" max="90" step="1" value="60">
+</details>
+<output id="exceedance" class="readout" for="cutoff"></output></div></section>
+<section class="chapter product" id="product" aria-labelledby="lamp-title"><div class="copy"><div class="kicker"><b>03</b><span></span>产品展示</div><h2 id="lamp-title">给书页<br><em>一束光</em></h2><p>晚间看书或写字时，光线总得顺着视线走。调一调灯头朝向、旋钮亮度和光斑宽窄，就能看出这盏台灯适不适合摆在手边。</p></div>
+<div class="lamp-panel"><div class="lamp-viewport"><svg id="lamp-scene" viewBox="0 0 560 290" role="img" aria-label="一盏可调灯臂的台灯，桌面的光斑会随灯头移动。">
+<defs><linearGradient id="lamp-wall" x2="1" y2="1"><stop stop-color="#412f2a"/><stop offset=".65" stop-color="#6c4932"/><stop offset="1" stop-color="#332d2b"/></linearGradient><linearGradient id="table" x2="0" y2="1"><stop stop-color="#785437"/><stop offset="1" stop-color="#382d26"/></linearGradient><linearGradient id="beam" x2="0" y2="1"><stop stop-color="#ffdf87" stop-opacity=".47"/><stop offset="1" stop-color="#ffd17b" stop-opacity=".025"/></linearGradient><radialGradient id="pool"><stop stop-color="#ffdd85" stop-opacity=".92"/><stop offset="1" stop-color="#ffdc83" stop-opacity="0"/></radialGradient><linearGradient id="metal" x2="1" y2=".25"><stop stop-color="#8f421f"/><stop offset=".24" stop-color="#d1894a"/><stop offset=".46" stop-color="#efb570"/><stop offset=".73" stop-color="#ad6032"/><stop offset="1" stop-color="#613c2a"/></linearGradient><pattern id="grain" width="72" height="9" patternUnits="userSpaceOnUse"><path d="M0 4q17-2 33 0t39 0" stroke="#edbb7b" opacity=".16" stroke-width=".6" fill="none"/></pattern></defs>
+<rect width="560" height="290" fill="url(#lamp-wall)"/><path d="M0 227 560 210V290H0" fill="url(#table)"/><path d="M0 227 560 210V290H0" fill="url(#grain)"/><g id="lamplight"><path id="beam-shape" fill="url(#beam)"/><ellipse id="pool-shape" cy="247" rx="91" ry="17" fill="url(#pool)"/></g>
+<ellipse cx="150" cy="252" rx="81" ry="9" fill="#241e1b" opacity=".6"/><ellipse cx="141" cy="243" rx="51" ry="9" fill="#3b2920"/><ellipse cx="141" cy="240" rx="49" ry="8" fill="url(#metal)"/><path d="m139 236 24-111m-12 111 24-111" stroke="#412f26" stroke-width="8"/><path d="m139 236 24-111m-12 111 24-111" stroke="#b38056" stroke-width="4"/><g id="upper-arm"></g><circle cx="168" cy="125" r="11" fill="#423329" stroke="#d99e64" stroke-width="3"/><circle cx="168" cy="125" r="3" fill="#e0ae79"/>
+<g id="shade"><rect x="-20" y="-31" width="23" height="26" rx="5" fill="#92613d"/><path d="M-18-12q1-13 14-14Q26-29 44 8q-25 20-62 9Z" fill="url(#metal)" stroke="#4a3429" stroke-width="2"/><ellipse cx="13" cy="13" rx="32" ry="6" transform="rotate(-8 13 13)" fill="#f7d49a"/><ellipse cx="13" cy="14" rx="14" ry="4" fill="#fff1bd"/><circle r="35" fill="transparent"/></g>
+<g transform="translate(66 237)"><ellipse cy="5" rx="20" ry="15" fill="#30271f"/><circle r="18" fill="url(#metal)" stroke="#e5be8e"/><g id="dimmer-needle"><path d="M0-13v6" stroke="#36271d" stroke-width="3" stroke-linecap="round"/></g></g>
+<text x="66" y="274" text-anchor="middle" class="lamp-label" id="dial-value"></text>
+<text id="focus-value" y="273" text-anchor="middle" class="lamp-label"></text>
+</svg><span id="dimmer-hit" aria-hidden="true"></span><span id="pool-hit" aria-hidden="true"></span><span id="lamp-handle" aria-hidden="true"></span></div><details class="settings"><summary>手动调节</summary>
+<div class="lamp-controls"><div><div class="range-title"><label for="angle">灯臂角度</label><output id="angle-out" for="angle"></output></div><input id="angle" type="range" min="-45" max="25" value="-20"></div><div><div class="range-title"><label for="brightness">亮度</label><output id="bright-out" for="brightness"></output></div><input id="brightness" type="range" min="0" max="100" value="78"></div></div>
+<fieldset class="choice-row"><legend>光束模式</legend><label><input type="radio" name="optics" value="spot"><span>聚光</span></label><label><input type="radio" name="optics" value="standard" checked><span>标准</span></label><label><input type="radio" name="optics" value="flood"><span>泛光</span></label></fieldset>
+</details></div></section>
+<section class="chapter planning" id="planning" aria-labelledby="plan-title"><div class="copy"><div class="kicker"><b>04</b><span></span>项目排期</div><h2 id="plan-title">项目哪天<br><em>能上线？</em></h2><p>排期表里，前一步一拖延，后面的节点就会跟着顺延。试试改一改原型收尾或测试周期，或者反过来盯住上线日，看看原型最晚得哪天交出来。</p><div class="plan-status" id="release-status" aria-live="polite"></div></div>
+<div class="plan-panel"><div class="plot-head"><strong>上线排期</strong><span>从项目第 1 天算起</span></div><svg id="schedule" viewBox="0 0 540 235" role="img" aria-label="原型、测试、文档和推广的排期，以及预计上线日期。"></svg><details class="settings"><summary>手动调节</summary>
+<div class="range-title"><label for="finish">原型完成日期</label><output id="finish-out" for="finish"></output></div><input id="finish" type="range" min="4" max="10" value="4">
+<div class="range-title"><label for="test-days">测试天数</label><output id="test-days-out" for="test-days"></output></div>
+<input id="test-days" type="range" min="2" max="5" step="1" value="4">
+</details>
+<output id="release-gate" class="readout" for="finish test-days"></output></div></section>
+<section class="chapter travel" id="travel" aria-labelledby="travel-title"><div class="copy"><div class="kicker"><b>05</b><span></span>城市漫游</div><h2 id="travel-title">沿着海岸<br><em>走一程</em></h2><p>从贝尔港的码头出发，顺着海边往灯塔走。中途想拐进老街也行，点一下地图上的虚线就能换路线；走近下一站，明信片上的风景也随之变化。</p><div class="travel-postcard"><svg id="landscape" viewBox="0 0 118 78" role="img" aria-label="码头风景">
+<rect width="118" height="78" fill="#f7e8c1"/>
+<g class="scenery visible"><circle cx="90" cy="19" r="10" fill="#e6a471"/><path d="m0 44 24-13 17 6 22-12 23 13 32-6v46H0Z" fill="#90a892"/><path d="M0 48q25-3 59 0t59 0v30H0Z" fill="#73a9a2"/><path d="M24 54h44l-9 8H33Z" fill="#944d3d"/><path d="M45 53V17l-17 33Z" fill="#fff2cc"/><path d="m48 25 14 24H48Z" fill="#d39268"/><path d="M12 67h37m16-9h18m-15 12h30" stroke="#b6d4bf"/></g>
+<g class="scenery"><path d="m0 36 23-16 18 11 17-19 27 19 33-14v61H0Z" fill="#96ab8b"/><path d="M0 46h118v32H0Z" fill="#d4b68a"/><path d="M21 39h75v29H21Z" fill="#bd835f"/><path d="m16 41 9-20h65l13 20Z" fill="#fff1d1"/><path d="m26 21-9 20h12l7-20m13 0-4 20h12l1-20m14 0 2 20h11l-5-20" fill="#bd6550"/><path d="M27 41v21h61V41" fill="#766f54"/><path d="M23 58h70v8H23Z" fill="#e3a36f"/><g fill="#b7aa63"><circle cx="35" cy="55" r="4"/><circle cx="44" cy="54" r="5"/><circle cx="55" cy="55" r="4"/></g></g>
+<g class="scenery"><rect width="118" height="78" fill="#d1e4ce"/><circle cx="30" cy="22" r="10" fill="#ebc68a"/><path d="M0 48q42-6 118 2v28H0Z" fill="#77aaa5"/><path d="M45 70q15-20 34-22t39-9v39H34Z" fill="#86936f"/><path d="m71 57 6-37h10l6 37Z" fill="#f8efd6"/><path d="m74 41 16-1-1-7-14 1Z" fill="#b66a4f"/><path d="M77 22v-9h10v9Z" fill="#718679"/><path d="m73 14 9-8 9 8Z" fill="#9f5846"/><path d="M4 59h24m-10 8h19" stroke="#b9d7c7"/></g></svg><div class="stop-story" id="stop-story" aria-live="polite"></div></div></div>
+<div class="travel-panel"><div class="map-window"><svg id="coast-map" viewBox="0 0 560 255" role="img" aria-label="海滨步行地图，从码头出发，经过集市，最后抵达灯塔。"></svg><span id="walker-hit" aria-hidden="true"></span></div>
+<div class="route-key"><span id="active-walk"></span><span>虚线为另一条路线</span></div><details class="settings"><summary>手动调节</summary>
+<div class="range-title"><label for="route">步行进度</label><output id="route-out" for="route"></output></div><input id="route" type="range" min="0" max="100" step=".1" value="0"><div class="presets stops"><button data-stop="0">码头</button><button data-stop="1">集市</button><button data-stop="2">灯塔</button></div>
+<fieldset class="choice-row"><legend>路线选择</legend><label><input type="radio" name="itinerary" value="waterfront" checked><span>沿海岸走</span></label><label><input type="radio" name="itinerary" value="old-town"><span>穿过老街</span></label></fieldset>
+</details>
+<output class="readout" id="walk-distance" for="route"></output></div></section>
+<section class="chapter studio" id="studio" aria-labelledby="studio-title"><div class="copy"><div class="kicker"><b>06</b><span></span>团队介绍</div><h2 id="studio-title">一把椅子的<br><em>来历</em></h2><p>在「轮廓」家具工作室，一把椅子要跨过四道工序。切到不同工种看看他们各自在乎什么，再把木椅面往左抽开，就能瞧见它和椅架是怎么咬合的。</p><div class="studio-story" id="studio-story" aria-live="polite"></div></div>
+<div class="studio-panel"><div class="orbit-stage"><div class="orbit-ring"></div><div class="chair-parts" role="img" aria-label="装配好的椅子，弯曲的胶合板椅面固定在钢管架上。"><img class="chair-frame" src="assets/chair.svg#frame-only" alt=""><img class="chair-shell" src="assets/chair.svg#shell-only" alt=""></div><span id="shell-hit" aria-hidden="true"></span><div id="orbit-nodes"></div></div><details class="settings"><summary>手动调节</summary>
+<div id="disciplines" class="presets disciplines"></div>
+<div class="assembly-control"><button id="assembly" aria-pressed="false">拆分视图</button></div>
+</details></div></section>
+</div></main><footer class="wrapper"><a class="brand" href="#top"><img src="assets/mark.svg" alt="">让演示动起来</a><a href="#top">回到页首</a></footer>
+</body></html>

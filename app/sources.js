@@ -52,13 +52,12 @@ async function loadProjectPage(project, signal) {
   const handle = await handleSetting('source:' + ref.key);
   if (!handle || (await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
-    throw Error(L('Reconnect this source in Edit project details.', '请在“编辑项目信息”中重新选择来源。'));
+    throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
   if (ref.kind === 'folder') return importFolder(path => folderFile(handle, path), ref.entry);
   const file = await handle.getFile();
   return pageMetadata(await file.text(), file.name);
 }
-async function openProject(project, present) {
-  const popup = present ? openAudience() : null;
+async function openProject(project) {
   const controller = new AbortController();
   showDialog(L('Opening presentation', '正在打开演示'), '<p>' + safe(project.source) + '</p>');
   const heading = dialog.firstElementChild;
@@ -66,13 +65,13 @@ async function openProject(project, present) {
   dialog.addEventListener('close', abort, {once:true});
   try {
     const [page, notes] = await Promise.all([loadProjectPage(project, controller.signal), readNotes(project)]);
-    if (!dialog.open || dialog.firstElementChild !== heading) { popup?.close(); return; }
+    if (!dialog.open || dialog.firstElementChild !== heading) return;
+    project.presentationSize = await savePresentationSize(project.id);
+    if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.notes = notes;
     dialog.close();
     openEditor(project, page.html, page.url);
-    if (present) startLive(popup);
   } catch (error) {
-    popup?.close();
     if (dialog.open && dialog.firstElementChild === heading) throw error;
   } finally {
     dialog.removeEventListener('close', abort);

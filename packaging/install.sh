@@ -32,7 +32,7 @@ install_app() {
     done
     if [ ! -f "$root/settings.json" ]; then
         # Copy only missing starter files; settings.json completes the first installation.
-        for name in examples/*.html projects/projects.json projects/annotations/*.json; do
+        for name in examples/*.html examples/*.js examples/*.css examples/assets/* projects/projects.json projects/annotations/*.json; do
             [ -f "$root/$name" ] || copy_file "$payload/$name" "$root/$name" 644 || return 1
         done
         copy_file "$payload/settings.json" "$root/settings.json" 644 || return 1

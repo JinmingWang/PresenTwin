@@ -1,0 +1,671 @@
+[
+  {
+    "id": "3f0ec68896f48d74e819ad4261b58258",
+    "text": "欢迎来到PresenTwin的教程项目。点击右上角的\"开始演示\"按钮，观众窗口将会出现，然后回到本窗口。\n\n你在演讲者窗口的一切操作都会同步到观众窗口，观众和你看到的内容完全一致，除了批注。",
+    "number": 1,
+    "boxSize": {
+      "width": 284,
+      "height": 236
+    },
+    "boxOffset": {
+      "x": 19.674212442091346,
+      "y": -17.515293807835178,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "html > :nth-child(2) > :nth-child(3)",
+      "x": 0.027255219269034316,
+      "y": 0.010554981358527771,
+      "signature": "[\"main\",null,null,\"\"]"
+    },
+    "initiallyExpanded": true,
+    "operations": []
+  },
+  {
+    "id": "6484aa9b17a39ec3e2333f477910020c",
+    "text": "如果你使用先上会议演讲，可以在分享屏幕时选择只分享观众窗口。\n\n如果你使用大屏幕或投影仪连接电脑，可以在你电脑的多屏幕或多显示器设置中，将大屏幕或投影仪调整为第二屏幕，然后将观众窗口拖拽到第二屏幕，全屏放大。",
+    "number": 2,
+    "boxSize": {
+      "width": 284,
+      "height": 242
+    },
+    "boxOffset": {
+      "x": 31.14573064195895,
+      "y": -22.142587426820825,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "html > :nth-child(2) > :nth-child(3) > :nth-child(1)",
+      "x": 0.09612597641625646,
+      "y": 0.11888814450409338,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": true,
+    "operations": []
+  },
+  {
+    "id": "5fa1f73f72fd070d9e9ec62d3a87707f",
+    "text": "点击本批注左上角的小数字方块，可以展开或收起批注，试试看。",
+    "number": 3,
+    "boxSize": {
+      "width": 282,
+      "height": 114
+    },
+    "boxOffset": {
+      "x": 23.69603110522837,
+      "y": -22.40063749291815,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "html > :nth-child(2) > :nth-child(3) > :nth-child(1)",
+      "x": 0.3591441352224804,
+      "y": 0.11719181227035737,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": true,
+    "operations": []
+  },
+  {
+    "id": "6ac76b987037404d640f1ec0b7ee7570",
+    "text": "现在点击右上角的\"结束演示\"，你就会回到编辑模式。",
+    "number": 4,
+    "boxSize": {
+      "width": 280,
+      "height": 112
+    },
+    "boxOffset": {
+      "x": 23.11684976836534,
+      "y": -15.35391868980426,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#page-title",
+      "x": 0.7220590616740257,
+      "y": 0.6272414304916629,
+      "signature": "[\"h1\",null,null,\"\"]"
+    },
+    "initiallyExpanded": true,
+    "operations": []
+  },
+  {
+    "id": "70662cb1338e07c37a6e9fe80cc7435a",
+    "text": "右上角有几个按钮.\n- 其中\"批注\"可以展开或关闭右侧的批注列表。\n- 点击\"添加批注\"之后，再点击页面上的位置，就可以添加一条批注，拖拽批注以挪动位置。\n- \"整理批注编号\"可以把所有批注的编号按顺序重排，适用于中间有断号的情况。",
+    "number": 5,
+    "boxSize": {
+      "width": 415,
+      "height": 210
+    },
+    "boxOffset": {
+      "x": 30.64751819986759,
+      "y": -14.317312440984523,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "mode": "page",
+      "x": 1141.597617471873,
+      "y": 107.0868261745389
+    },
+    "initiallyExpanded": true,
+    "operations": []
+  },
+  {
+    "id": "742336808e4f5db03eca8aca4ebee2d1",
+    "text": "点击本批注上方带数字的小方块，在页面右侧就可以对批注进行编辑。你可以：\n- 修改批注的内容\n- 修改批注的编号\n- \"标记定位\"中，\"跟随元素\"会导致批注位置随页面元素变化，而\"固定在页面位置\"会使批注位置不变。\n- \"开始时\"的开关可以设置在演讲开始时，本批注的状态。\n\n点击\"添加操作\"，在\"条件\"里选择\"滚动>=\"，然后点击\"选择滚动位置\"，把页面稍微向下滚动一些，点击页面上方的\"使用这个位置\"。在\"执行\"处选择\"条件成立时展开\"。这样，在开始演示之后，当你的页面滚动进度超过你刚刚设置的滚动进度时，本批注会自动展开，向上滚动又会自动关闭。",
+    "number": 6,
+    "boxSize": {
+      "width": 660,
+      "height": 313
+    },
+    "boxOffset": {
+      "x": 32.321171409662384,
+      "y": -21.634468661476774,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "mode": "page",
+      "x": 1199.6121773659827,
+      "y": 471.28935675766417
+    },
+    "initiallyExpanded": true,
+    "operations": []
+  },
+  {
+    "id": "3e828d9d61493e0b4fe9c2d2216fb868",
+    "text": "这里的红色圆球可以拖动，波形随之变化。你可以像这样，把一些演讲时要说的讲解写在注释中。",
+    "number": 7,
+    "boxSize": {
+      "width": 570,
+      "height": 119
+    },
+    "boxOffset": {
+      "x": 25.5,
+      "y": -2.647999999999996,
+      "fromRight": false,
+      "fromBottom": true
+    },
+    "position": {
+      "anchor": "#teaching > :nth-child(2) > :nth-child(1)",
+      "x": 0.12750766117628226,
+      "y": 0.8892356019415982,
+      "signature": "[\"div\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "11",
+        "label": "两股波，怎么抵消了？"
+      }
+    ]
+  },
+  {
+    "id": "2e5d5bc3d6de745297407d423809d4ff",
+    "text": "点击以展开这里的手动调节，再调整一下上面的红圈，或拉一拉下面的条。本工具的重点就在于可以把功能多，上限高，互动强的Web UI作为演讲工具。",
+    "number": 8,
+    "boxSize": {
+      "width": 238,
+      "height": 214
+    },
+    "boxOffset": {
+      "x": 20.223300463269368,
+      "y": -21.634031244098423,
+      "fromRight": true,
+      "fromBottom": true
+    },
+    "position": {
+      "mode": "page",
+      "x": 249.4626075446724,
+      "y": 953.9111436934763
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "14",
+        "label": "两股波，怎么抵消了？"
+      }
+    ]
+  },
+  {
+    "id": "2964b93f14bfb1e8f0c1490590390a21",
+    "text": "点击一下棱形可以显示数据点",
+    "number": 9,
+    "boxSize": {
+      "width": 299,
+      "height": 93
+    },
+    "boxOffset": {
+      "x": 148.65651886168104,
+      "y": 18,
+      "fromRight": true,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#research",
+      "x": 0.33812672131911425,
+      "y": 0.24272091368041115,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "26",
+        "label": "平均数一样，差别在哪？"
+      }
+    ]
+  },
+  {
+    "id": "fded85c5eeedb458eee23246badeff69",
+    "text": "拖拽这里的数字标签，粗虚线上方的数据变实心，地狱虚线的变透明。此处你可以写一堆要演讲的话，演讲时照着读即可。你还可以把需要的操作也注明。",
+    "number": 10,
+    "boxOffset": {
+      "x": -74.18238252812694,
+      "y": 26.6360624881969,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#research",
+      "x": 0.8786541189561357,
+      "y": 0.413445448601376,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "26",
+        "label": "平均数一样，差别在哪？"
+      }
+    ]
+  },
+  {
+    "id": "93df94d49e17e4d1ecebf1892785d98e",
+    "text": "批注也可以响应按钮点击。",
+    "number": 11,
+    "boxSize": {
+      "width": 180,
+      "height": 105
+    },
+    "boxOffset": {
+      "x": -31.987730641958933,
+      "y": 54.35814379839269,
+      "fromRight": true,
+      "fromBottom": true
+    },
+    "position": {
+      "anchor": "#research",
+      "x": 0.4248022004856568,
+      "y": 0.7484319112315151,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "signature": "[\"button\",null,null,\"\"]",
+        "trigger": "click",
+        "action": "expand",
+        "selector": "#reveal",
+        "value": "",
+        "label": "展开数据点"
+      }
+    ]
+  },
+  {
+    "id": "6b00f721a8a97c2b6e5c0b0ab7168dc4",
+    "text": "这里的旋钮可以旋转，灯头可以拖拽，灯光照射的地方可以点击。点击下面的手动调节。",
+    "number": 12,
+    "boxOffset": {
+      "x": 109.91092653871607,
+      "y": 28.568306229934763,
+      "fromRight": true,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#lamp-scene > :nth-child(2)",
+      "x": 0.09760053665297024,
+      "y": 0.13186874664978035,
+      "signature": "[\"rect\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "41",
+        "label": "给书页一束光"
+      }
+    ]
+  },
+  {
+    "id": "c9233d5bd73165a67acd483c3bb66899",
+    "text": "然后分别点击几个光束模式，看看右侧的3个批注如何展开或收起。",
+    "number": 13,
+    "boxSize": {
+      "width": 208,
+      "height": 158
+    },
+    "boxOffset": {
+      "x": 41.24796360026471,
+      "y": -33.55369998111496,
+      "fromRight": true,
+      "fromBottom": true
+    },
+    "position": {
+      "anchor": "#product",
+      "x": 0.10812958368820988,
+      "y": 0.8684496778585202,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "signature": "[\"label\",null,null,\"灯臂角度\"]",
+        "trigger": "appears",
+        "action": "follow",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(2) > :nth-child(1) > :nth-child(1) > :nth-child(1):is(label)",
+        "value": "",
+        "label": "灯臂角度"
+      }
+    ]
+  },
+  {
+    "id": "4d7f703e1f0a9cdcf68221d8a55383f8",
+    "text": "聚光：巴拉巴拉(讲解)",
+    "number": 14,
+    "boxOffset": {
+      "x": 24.89606221045665,
+      "y": -46.64023113078878,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#product",
+      "x": 0.7223652628211888,
+      "y": 0.2770974401832526,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "expand",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(2) > :nth-child(1)",
+        "value": "",
+        "label": "聚光"
+      },
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "collapse",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(3) > :nth-child(1)",
+        "value": "",
+        "label": "标准"
+      },
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "collapse",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(4) > :nth-child(1)",
+        "value": "",
+        "label": "泛光"
+      }
+    ]
+  },
+  {
+    "id": "3d138f84b4af56d68611cfc97ce09bfe",
+    "text": "标准：巴拉巴拉(讲解)",
+    "number": 15,
+    "boxOffset": {
+      "x": 24.606062210456685,
+      "y": -38.529349896132715,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#lamp-title",
+      "x": 0.4718491521228258,
+      "y": 0.3251482669982627,
+      "signature": "[\"h2\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "collapse",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(2) > :nth-child(1)",
+        "value": "",
+        "label": "聚光"
+      },
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "expand",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(3) > :nth-child(1)",
+        "value": "",
+        "label": "标准"
+      },
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "collapse",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(4) > :nth-child(1)",
+        "value": "",
+        "label": "泛光"
+      }
+    ]
+  },
+  {
+    "id": "32924651d5dc3c232bbc2a4adb0493d1",
+    "text": "泛光：巴拉巴拉(讲解)",
+    "number": 16,
+    "boxOffset": {
+      "x": 30.11751819986739,
+      "y": -33.88949990557535,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#product > :nth-child(1)",
+      "x": 0.4744316121007241,
+      "y": 0.6845048396646368,
+      "signature": "[\"div\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "collapse",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(2) > :nth-child(1)",
+        "value": "",
+        "label": "聚光"
+      },
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "collapse",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(3) > :nth-child(1)",
+        "value": "",
+        "label": "标准"
+      },
+      {
+        "signature": "[\"input\",null,\"radio\",\"optics\"]",
+        "trigger": "click",
+        "action": "expand",
+        "selector": "#product > :nth-child(2) > :nth-child(2) > :nth-child(3) > :nth-child(4) > :nth-child(1)",
+        "value": "",
+        "label": "泛光"
+      }
+    ]
+  },
+  {
+    "id": "44e4e76e6b30a497d387cc3d11f2efcf",
+    "text": "批注也可以跟着元素移动，拖动\"原型\"一行的排期条试试。",
+    "number": 17,
+    "boxSize": {
+      "width": 237,
+      "height": 131
+    },
+    "boxOffset": {
+      "x": 25.00102581072133,
+      "y": 27.146606248819694,
+      "fromRight": true,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#schedule > :nth-child(34)",
+      "x": 0.5115222122379128,
+      "y": 0.5047453656274726,
+      "signature": "[\"rect\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "59",
+        "label": "项目哪天能上线？"
+      }
+    ]
+  },
+  {
+    "id": "cb55a1fa50923cdd87fa0f75f00f0c74",
+    "text": "展开“手动调节”，拖动\"步行进度\"",
+    "number": 18,
+    "boxSize": {
+      "width": 163,
+      "height": 132
+    },
+    "boxOffset": {
+      "x": 7.763041032428845,
+      "y": -30.906568415972487,
+      "fromRight": true,
+      "fromBottom": true
+    },
+    "position": {
+      "anchor": "#travel",
+      "x": 0.1129069723036886,
+      "y": 0.7811610666379839,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "80",
+        "label": "沿着海岸走一程"
+      }
+    ]
+  },
+  {
+    "id": "196e9b8cfd2f05acfdf6aaae6a26ccb2",
+    "text": "叮咚！您已完成50%的路程。点击上方的数字方块关闭批注以打卡。",
+    "number": 19,
+    "boxOffset": {
+      "x": -125.53518729318341,
+      "y": 21.804637492918175,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#travel > :nth-child(2) > :nth-child(3) > :nth-child(4)",
+      "x": 0.47585215261373115,
+      "y": 0.6157371521907905,
+      "signature": "[\"div\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "signature": "[\"input\",null,\"range\",\"\"]",
+        "trigger": "slider-ge",
+        "action": "expand",
+        "selector": "#route",
+        "value": "50",
+        "label": "步行进度",
+        "valueLabel": "50"
+      }
+    ]
+  },
+  {
+    "id": "16c4d7d10e9b46feef4387b14e310d6f",
+    "text": "打卡成功(批注可以根据其他批注的状态变化而展开或收起)",
+    "number": 20,
+    "position": {
+      "anchor": "#travel > :nth-child(2) > :nth-child(3) > :nth-child(4)",
+      "x": 0.778290591244397,
+      "y": 0.6531056303832409,
+      "signature": "[\"div\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "note",
+        "sourceNoteId": "196e9b8cfd2f05acfdf6aaae6a26ccb2",
+        "value": "collapsed",
+        "action": "expand"
+      },
+      {
+        "trigger": "scroll",
+        "action": "collapse",
+        "selector": "",
+        "value": "96",
+        "label": "一把椅子的来历"
+      }
+    ]
+  },
+  {
+    "id": "9eefed2b00e5277587aa5eb16b5eefe2",
+    "text": "此处的4个工序可以旋转。想知道隐藏操作，先鼠标随便点击一下什么也没有的地方，然后点击字母H。",
+    "number": 21,
+    "boxOffset": {
+      "x": -57.66930575777633,
+      "y": -58.838193675640525,
+      "fromRight": true,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#studio",
+      "x": 0.503287870597093,
+      "y": 0.1938033293726667,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "scroll",
+        "action": "expand",
+        "selector": "",
+        "value": "94",
+        "label": "一把椅子的来历"
+      }
+    ]
+  },
+  {
+    "id": "04ba68bcb91c5abc641dbb9e13e404a0",
+    "text": "椅子可以拖拽拆分哦～(批注可以响应点击事件)",
+    "number": 22,
+    "boxOffset": {
+      "x": -9.898067504963592,
+      "y": 26.21527498583626,
+      "fromRight": false,
+      "fromBottom": false
+    },
+    "position": {
+      "anchor": "#studio",
+      "x": 0.8315627168892739,
+      "y": 0.16791877677857667,
+      "signature": "[\"section\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "key",
+        "action": "expand",
+        "selector": "",
+        "value": "h"
+      }
+    ]
+  },
+  {
+    "id": "10f0f8b49f238412949594ee2888426a",
+    "text": "",
+    "number": 23,
+    "position": {
+      "anchor": "html > :nth-child(2) > :nth-child(3) > :nth-child(3)",
+      "x": 0.5172787943995664,
+      "y": 0.9988968017198953,
+      "signature": "[\"div\",null,null,\"\"]"
+    },
+    "initiallyExpanded": false,
+    "operations": [
+      {
+        "trigger": "click",
+        "action": "expand",
+        "selector": "",
+        "value": ""
+      }
+    ]
+  }
+]

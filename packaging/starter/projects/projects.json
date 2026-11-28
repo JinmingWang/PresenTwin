@@ -1,16 +1,16 @@
 [
   {
-    "id": "quadratic-formula",
-    "title": "The quadratic formula",
-    "description": "Explore a moving parabola, derive the quadratic formula, and solve two classroom challenges.",
-    "source": "examples/QuadraticFormula.html",
-    "annotationPath": "annotations/quadratic-formula.json"
+    "id": "showcase",
+    "title": "Beyond the Slide",
+    "description": "Explore six interactive scenes, from wave interference in the classroom to a chair in the design studio.",
+    "source": "examples/showcase.html",
+    "annotationPath": "annotations/showcase.json"
   },
   {
-    "id": "quadratic-formula-zh",
-    "title": "一元二次方程求根公式",
-    "description": "从图像变化出发，认识二次函数的三种形式，推导求根公式，再用两道例题检验理解。",
-    "source": "examples/QuadraticFormula.zh-CN.html",
-    "annotationPath": "annotations/quadratic-formula-zh.json"
+    "id": "showcase-zh",
+    "title": "让演示动起来",
+    "description": "体验六个网页互动场景，从课堂上的波形叠加，到设计工作室里的座椅拆解。",
+    "source": "examples/showcase-zh.html",
+    "annotationPath": "annotations/showcase-zh.json"
   }
 ]

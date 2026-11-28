@@ -8,24 +8,34 @@ function brokenOperation(op, ownerId) {
   if (op.trigger === 'note')
     return !!op.sourceNoteId && (op.sourceNoteId === ownerId || !selected.notes.some(n => n.id === op.sourceNoteId));
   if (op.trigger === 'key' || !hasChoice(op)) return false;
+  if (isVisibility(op.trigger)) {
+    // A valid selector can deliberately refer to content that has not been created yet.
+    try { document.createDocumentFragment().querySelector(op.selector); return false; }
+    catch { return true; }
+  }
   if (brokenReference(op.selector, op.signature)) return true;
   const target = targetNames.get(op.selector);
   if (!target) return false;
-  if (op.trigger === 'scroll') return !target.scrollable;
+  if (isScrollTrigger(op.trigger)) return !target.scrollable;
   if (target.disabled) return true;
-  if (op.trigger !== 'input') return false;
+  if (op.trigger === 'button')
+    return !(target.tag === 'button' || target.role === 'button' ||
+      (target.tag === 'input' && ['button','submit','reset','image'].includes(target.type)));
+  if (!isControl(op.trigger)) return false;
   if (target.readOnly) return true;
+  const kind = inputKind(target.tag, target.type, op.value);
+  if (isSlider(op.trigger) || (op.trigger === 'input' && kind === 'slider-ge')) {
+    const threshold = Number(op.value);
+    return target.type !== 'range' || !op.value.trim() || !Number.isFinite(threshold) ||
+      threshold < Number(target.min || 0) || threshold > Number(target.max || 100);
+  }
+  if (isCheckbox(op.trigger)) return target.type !== 'checkbox';
+  if (op.trigger !== 'input' && op.trigger !== kind) return true;
   if (target.type === 'radio') return target.radioValue !== op.value;
   if (target.tag === 'select')
     return !target.options.some(([value, , disabled]) => value === op.value && !disabled);
-  if (target.type === 'range')
-    return (
-      Number(op.value) < Number(target.min || 0) || Number(op.value) > Number(target.max || 100)
-    );
-  return (
-    !['input', 'textarea'].includes(target.tag) ||
-    ['button', 'hidden', 'file', 'password', 'submit', 'reset', 'image'].includes(target.type)
-  );
+  return !['input', 'textarea'].includes(target.tag) ||
+    ['button', 'hidden', 'file', 'password', 'submit', 'reset', 'image'].includes(target.type);
 }
 function pageChangeWarning() {
   return L(
@@ -41,7 +51,7 @@ function markInvalidNotes() {
   if (!selected) return;
   for (const note of selected.notes) {
     const id = CSS.escape(note.id);
-    const anchor = note.position?.anchor || note.anchorSelector;
+    const anchor = pinAnchor(note);
     const lost = !!anchor && brokenReference(anchor, note.position?.signature);
     const broken = note.operations.map(op => brokenOperation(op, note.id));
     const invalid = lost || broken.includes(true);

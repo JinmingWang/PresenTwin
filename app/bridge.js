@@ -57,7 +57,8 @@ function presenterBridge(pageUrl) {
       return { left: -scrollX, top: -scrollY, width: el.scrollWidth, height: el.scrollHeight };
     return el.getBoundingClientRect();
   }
-  function locate(x, y) {
+  function locate(x, y, mode) {
+    if (mode === 'page') return {mode, x: x + scrollX, y: y + scrollY};
     const el = document.elementFromPoint(x, y) || document.documentElement;
     const r = bounds(el);
     const fraction = (n) => Math.min(1, Math.max(0, n));
@@ -70,6 +71,10 @@ function presenterBridge(pageUrl) {
   }
   function pointFor(note, index) {
     const pos = note.position;
+    if (pos?.mode === 'page') {
+      const x = pos.x - scrollX, y = pos.y - scrollY;
+      return x >= 0 && x < innerWidth && y >= 0 && y < innerHeight ? {id: note.id, x, y} : null;
+    }
     const el = find(pos?.anchor || note.selector);
     if (!el) {
       if (pos || note.selector) return null;
@@ -119,6 +124,7 @@ function presenterBridge(pageUrl) {
     }
     sendPins();
     if (!live) return;
+    observeConditions();
     const copy = document.documentElement.cloneNode(true);
     const originals = document.documentElement.querySelectorAll('*');
     const clones = copy.querySelectorAll('*');
@@ -209,58 +215,112 @@ function presenterBridge(pageUrl) {
   function sample(fields) {
     send('sample', { token: picking.token, ...fields });
   }
+  function scrollProgress(box) {
+    if (!box) return null;
+    const max = box.scrollHeight - (box === document.scrollingElement ? innerHeight : box.clientHeight);
+    return max > 0 ? Math.min(100, Math.max(0, Math.round(100 * box.scrollTop / max))) : null;
+  }
   function scrollEvent(el) {
     const root = el === document || el === document.scrollingElement;
     const box = root ? document.scrollingElement : el;
-    if (!box) return;
-    const max = box.scrollHeight - (root ? innerHeight : box.clientHeight);
-    if (max <= 0) return;
-    const progress = Math.min(100, Math.max(0, Math.round((100 * box.scrollTop) / max)));
-    const selector = root ? '' : path(box);
-    if (picking?.trigger === 'scroll') {
-      const rect = root
-        ? { left: 0, top: 0, width: innerWidth, height: innerHeight }
-        : box.getBoundingClientRect();
+    const progress = scrollProgress(box);
+    if (picking?.trigger === 'scroll' && progress !== null) {
+      const rect = root ? {left:0, top:0, width:innerWidth, height:innerHeight} : box.getBoundingClientRect();
       const at = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       const heading = at?.closest('section,article')?.querySelector('h1,h2,h3');
-      sample({
-        signature: root ? '' : signature(box),
-        selector,
-        value: String(progress),
-        label: heading ? labelFor(heading) : ''
-      });
+      sample({signature:root ? '' : signature(box), selector:root ? '' : path(box),
+        value:String(progress), label:heading ? labelFor(heading) : ''});
     }
-    if (live) send('action', { event: { type: 'scroll', selector, progress, selectors: [] } });
+    if (live) observeConditions();
+  }
+
+  let watched = [], session = '', previous = new Map();
+  const buttonSelector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],input[type="image"]';
+  const safeControl = el => el?.matches('input,textarea,select') &&
+    !['password','hidden','file','button','submit','image','reset'].includes(el.type);
+  function isVisible(el) {
+    if (!el) return false;
+    // checkVisibility includes hidden ancestors, closed details and CSS visibility/opacity.
+    if (getComputedStyle(el).display === 'contents') return [...el.children].some(isVisible);
+    if (el.checkVisibility) {
+      if (!el.checkVisibility({opacityProperty:true, visibilityProperty:true, checkOpacity:true, checkVisibilityCSS:true}))
+        return false;
+    } else {
+      if (getComputedStyle(el).visibility !== 'visible') return false;
+      for (let parent = el; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        if (style.opacity === '0' || style.contentVisibility === 'hidden') return false;
+      }
+    }
+    return [...el.getClientRects()].some(rect => rect.width > 0 && rect.height > 0);
+  }
+  function sendAction(event) { send('action', {event, session}); }
+  function observeConditions() {
+    if (!live) return;
+    for (const {selector, kind} of watched) {
+      const el = selector ? find(selector) : document.scrollingElement;
+      let event;
+      if (kind === 'scroll') {
+        event = {type:'scroll', selector, selectors:[], progress:scrollProgress(el)};
+      } else if (kind === 'visibility') {
+        event = {type:kind, selectors:[selector], visible:isVisible(el)};
+      } else {
+        event = {type:'input', selectors:[selector], absent:!safeControl(el) || el.matches(':disabled,input[readonly],textarea[readonly]')};
+        if (!event.absent) {
+          event.value = controlValue(el);
+          event.range = el.type === 'range';
+          if (el.type === 'radio') event.radioChecked = el.checked;
+        }
+      }
+      const key = kind + ':' + selector, encoded = JSON.stringify(event);
+      if (previous.get(key) === encoded) continue;
+      event.initial = !previous.has(key);
+      previous.set(key, encoded);
+      sendAction(event);
+    }
+  }
+  function visibilitySelector(el) {
+    if (el.id) return path(el);
+    for (const attr of ['data-testid', 'data-id', 'name']) {
+      if (!el.getAttribute(attr)) continue;
+      const selector = el.localName + '[' + attr + '=' + CSS.escape(el.getAttribute(attr)) + ']';
+      if (document.querySelectorAll(selector).length === 1) return selector;
+    }
+    for (const cls of el.classList) {
+      const selector = el.localName + '.' + CSS.escape(cls);
+      if (document.querySelectorAll(selector).length === 1) return selector;
+    }
+    return path(el) + (el.matches('html') || el.id ? '' : ':is(' + CSS.escape(el.localName) + ')');
   }
   function action(e) {
     const el = e.target;
     if (!(el instanceof Element)) return;
-    if (picking?.trigger === 'click' && e.type === 'click') {
+    if (live && referencesDirty) {
+      referencesDirty = false;
+      sendReferences();
+    }
+    const kind = picking?.trigger;
+    if (['click','button','appears','disappears','checked','unchecked'].includes(kind) && e.type === 'click') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const chosen = el.closest('button,a,input,select,textarea,[role="button"]') || el;
-      sample({
-        signature: signature(chosen),
-        selector: path(chosen),
-        label: labelFor(chosen),
-        value: ''
-      });
+      const visibility = kind === 'appears' || kind === 'disappears';
+      let chosen = el;
+      if (kind === 'button') chosen = el.closest(buttonSelector);
+      if (kind === 'click') chosen = el.closest('button,a,input,select,textarea,[role="button"]') || el;
+      if (kind === 'checked' || kind === 'unchecked') {
+        chosen = el.closest('input[type="checkbox"]') || el.closest('label')?.control;
+        if (chosen?.type !== 'checkbox') chosen = null;
+      }
+      if (chosen) sample({signature:signature(chosen), selector:visibility ? visibilitySelector(chosen) : path(chosen),
+        label:labelFor(chosen), value:['checked','unchecked'].includes(kind) ? String(kind === 'checked') : ''});
       return;
     }
-    if (
-      picking?.trigger === 'input' &&
-      el.matches('select,textarea,input') &&
-      !['password', 'hidden', 'file', 'button', 'submit', 'image', 'reset'].includes(el.type)
-    ) {
-      const valueLabel =
-        el.selectedOptions?.[0]?.label || (['checkbox', 'radio'].includes(el.type) ? '' : el.value);
-      sample({
-        signature: signature(el),
-        selector: path(el),
-        label: labelFor(el),
-        value: controlValue(el),
-        valueLabel
-      });
+    if (safeControl(el) && (kind === 'input' ||
+        (['slider-ge','slider-lt'].includes(kind) && el.type === 'range') ||
+        (kind === 'option' && (el.matches('select') || el.type === 'radio')) ||
+        (kind === 'text' && !['range','radio','checkbox','select-one','select-multiple'].includes(el.type)))) {
+      sample({signature:signature(el), selector:path(el), label:labelFor(el), value:controlValue(el),
+        valueLabel:el.selectedOptions?.[0]?.label || el.value});
     }
     if (e.type === 'click' && el.closest('a[href]')) {
       const link = el.closest('a[href]');
@@ -274,23 +334,30 @@ function presenterBridge(pageUrl) {
         send('link');
       }
     }
-    const selectors = targets.filter((selector) => {
-      try {
-        return !!el.closest(selector);
-      } catch {
-        return false;
-      }
-    });
-    send('action', {
-      event: {
-        type: e.type === 'change' ? 'input' : e.type,
-        selectors,
-        value: controlValue(el),
-        range: el.type === 'range'
-      }
-    });
+    if (live && e.type === 'click') sendAction({type:'click', selectors:matchingTargets(el)});
+    if (live) observeConditions();
     schedule();
   }
+  function matchingTargets(el) {
+    return targets.filter(selector => {
+      const target = find(selector);
+      return target && target.contains(el);
+    });
+  }
+  const held = new Map();
+  function press(key, selectors) {
+    if (!live || !selectors.length || held.has(key)) return;
+    held.set(key, selectors);
+    sendAction({type:'press', selectors, down:true});
+  }
+  function release(key) {
+    const selectors = held.get(key);
+    if (!selectors) return;
+    held.delete(key);
+    sendAction({type:'press', selectors:selectors.filter(s => ![...held.values()].some(list=>list.includes(s))), down:false});
+  }
+  addEventListener('pointerdown', e => { if (e.button === 0) press(e.pointerId,matchingTargets(e.target)); }, true);
+  for (const type of ['pointerup','pointercancel']) addEventListener(type, e=>release(e.pointerId), true);
   ['click', 'input', 'change'].forEach((t) => window.addEventListener(t, action, true));
   window.addEventListener(
     'scroll',
@@ -314,6 +381,7 @@ function presenterBridge(pageUrl) {
           signature: signature(el),
           label: labelFor(el),
           tag: el.localName,
+          role: el.getAttribute('role'),
           type: el.type,
           disabled: el.matches(':disabled'),
           readOnly: el.matches('input[readonly],textarea[readonly]'),
@@ -340,14 +408,25 @@ function presenterBridge(pageUrl) {
       send('target-names', { names: facts });
     }
   }
-  window.addEventListener(
-    'keydown',
-    (e) => {
-      if (live && !e.repeat && !e.isComposing && keys.includes(e.key))
-        send('action', { event: { type: 'key', value: e.key, selectors: [] } });
-    },
-    true
-  );
+  const heldKeys = new Set();
+  addEventListener('keydown', e => {
+    if (!live || e.repeat || e.isComposing) return;
+    if (['Enter',' '].includes(e.key) && e.target.closest?.(buttonSelector + ',a[href]'))
+      press(e.key,matchingTargets(e.target));
+    if (keys.includes(e.key)) {
+      heldKeys.add(e.key);
+      sendAction({type:'key', value:e.key, down:true, selectors:[]});
+    }
+  }, true);
+  function releaseKey(key) {
+    release(key);
+    if (heldKeys.delete(key)) sendAction({type:'key', value:key, down:false, selectors:[]});
+  }
+  addEventListener('keyup', e=>releaseKey(e.key), true);
+  addEventListener('blur', () => {
+    for (const key of held.keys()) release(key);
+    for (const key of heldKeys) releaseKey(key);
+  });
   function referencesChanged() {
     referencesDirty = true;
     schedule();
@@ -356,15 +435,35 @@ function presenterBridge(pageUrl) {
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
     if (e.source !== parent || !e.data) return;
+    if (e.data.pt === 'release-pointer') {
+      release(e.data.id);
+      return;
+    }
     if (e.data.pt === 'locate') {
-      const { token, x, y } = e.data;
-      send('located', { token, position: locate(x, y), x, y });
+      const { token } = e.data;
+      let { x, y } = e.data;
+      if (x == null || y == null) {
+        // Resolve the current location inside the frame, even during a sidebar resize.
+        const index = notes.findIndex(note => note.id === e.data.id);
+        const point = index >= 0 && pointFor(notes[index], index);
+        if (!point) {
+          send('placement-needed', {token});
+          return;
+        }
+        ({x, y} = point);
+      }
+      send('located', { token, position: locate(x, y, e.data.mode), x, y });
       return;
     }
     if (e.data.pt === 'reveal') {
       const index = notes.findIndex(note => note.id === e.data.id);
       if (index < 0 || pointFor(notes[index], index)) return;
       const n = notes[index];
+      if (n.position?.mode === 'page') {
+        scrollTo({left: n.position.x - innerWidth / 2, top: n.position.y - innerHeight / 2, behavior: 'instant'});
+        schedule();
+        return;
+      }
       const el = find(n.position?.anchor || n.selector);
       if (el?.getClientRects().length) {
         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
@@ -387,9 +486,21 @@ function presenterBridge(pageUrl) {
     picking = e.data.picking;
     keys = e.data.keys || [];
     if (picking?.trigger === 'scroll' && picking.token !== previousToken) scrollEvent(document);
+    const starting = e.data.live && (!live || session !== e.data.session);
+    if (session !== e.data.session) {
+      previous.clear();
+      held.clear();
+      heldKeys.clear();
+    }
+    session = e.data.session;
+    watched = e.data.watched || [];
     live = e.data.live;
     references = e.data.references;
-    referencesDirty = true;
+    referencesDirty = !starting;
+    if (starting) {
+      sendReferences();
+      observeConditions();
+    }
     if (e.data.refresh) {
       lastFrame = '';
       lastPins = '';
