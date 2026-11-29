@@ -397,36 +397,22 @@ function renderCaptureHelp() {
     box.replaceChildren();
     return;
   }
-  const hint = {
-    click: L('Click the item you’ll use during your talk.', '点击演示时要使用的页面项目。'),
-    button: L('Click the button to watch.', '点击要监听的按钮。'),
-    checked: L('Click the checkbox to watch for a check mark.', '点击要监听勾选的复选框。'),
-    unchecked: L('Click the checkbox to watch for an empty box.', '点击要监听取消勾选的复选框。'),
-    appears: L('Click the content while it is visible.', '在内容可见时点击它。'),
-    disappears: L('Click the content that will disappear.', '点击稍后会消失的内容。'),
-    'slider-ge': L('Move a slider to the minimum matching value.', '将滑块移到满足条件的最小值。'),
-    'slider-lt': L('Move a slider to the cutoff. Lower values match.', '将滑块移到分界值，低于此值时触发。'),
-    text: L('Enter the text to match, then use this setting.', '输入要匹配的文字，然后确认设置。'),
-    option: L('Choose an option on the page, then use this setting.', '在页面上选择一个选项，然后确认设置。'),
-    input: L(
-      'On the page, choose an option, move a slider, tick a box or enter text. Then save that setting.',
-      '在页面上选择选项、移动滑块、勾选方框或输入文字，然后确认设置。'
-    ),
-    'scroll-below': L(
-      'Scroll the page or a panel to choose a percentage. The action triggers below that percentage.',
-      '滚动页面或面板，选择一个百分比。滚动进度低于该百分比时触发。'
-    ),
-    scroll: L(
-      'Scroll the page or a panel to choose a percentage. The action triggers at or beyond that percentage.',
-      '滚动页面或面板，选择一个百分比。滚动进度达到或超过该百分比时触发。'
-    ),
-    key: L('Press the key you’ll use during your talk.', '按下演示时要使用的键。')
-  }[picking.trigger];
+  const hint = picking.mode === 'target' ? L('Click the element to use as the target.', '点击要作为触发对象的元素。') :
+    picking.mode === 'key' ? L('Press the key to record.', '请按下要录入的键。') :
+    L('Adjust the chosen target, then use its current value.', '调节选定对象，然后确认当前值。');
   box.innerHTML = `<div class="pick-banner"><div><strong>${hint}</strong><span id="capture-preview" aria-live="polite"></span></div><div class="capture-actions">
-    ${picking.trigger === 'key' ? `<button class="btn primary" id="key-capture">${L('Listen for key', '录入按键')}</button>` : ''}
-    ${(isControl(picking.trigger) && !isCheckbox(picking.trigger)) || isScrollTrigger(picking.trigger) ? `<button class="btn primary" id="use-sample" disabled>${isControl(picking.trigger) ? L('Use this setting', '使用此设置') : L('Use this position', '使用这个位置')}</button>` : ''}
+    ${picking.mode === 'target' ? `<label><input type="checkbox" id="pick-panel" ${picking.panelOnly ? 'checked' : ''}> ${L('Pick enclosing scroll panel', '选择所在滚动面板')}</label>` : ''}
+    ${picking.mode === 'key' ? `<button class="btn primary" id="key-capture">${L('Record key', '录入按键')}</button>` : ''}
+    ${picking.mode === 'value' ? `<button class="btn primary" id="use-sample" disabled>${L('Use this value', '使用此值')}</button>` : ''}
     <button class="btn" id="cancel-capture">${L('Cancel', '取消')}</button></div></div>`;
   $('#cancel-capture').onclick = cancelPick;
+  const panel = $('#pick-panel');
+  if (panel) panel.onchange = () => {
+    picking.panelOnly = panel.checked;
+    picking.token = newId();
+    configure();
+    $('#stage').focus({preventScroll:true});
+  };
   if ($('#use-sample')) $('#use-sample').onclick = finishCapture;
   if ($('#key-capture'))
     $('#key-capture').onkeydown = (e) => {
@@ -447,7 +433,7 @@ function updateCapturePreview() {
   const confirm = $('#use-sample');
   if (!confirm) return;
   confirm.disabled = !picking.sample;
-  const label = picking.sample ? choiceLabel({ ...picking.sample, trigger: picking.trigger }) : '';
+  const label = picking.sample?.value ?? '';
   const preview = $('#capture-preview');
   if (preview.textContent !== label) preview.textContent = label;
 }

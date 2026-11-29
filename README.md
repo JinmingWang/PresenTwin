@@ -65,7 +65,7 @@ Open the **Field guide** in the library sidebar for help with notes, operations,
 
 1. Beside the **Projects** heading, choose **Add project** and link an HTML file, a folder of local assets, or a public page URL. For a folder, select its entry HTML file.
 2. Choose **Prepare → Add note**, click beside the content you want to explain, and write your cue. Under **Pin placement**, choose **Follow element** to track moving content or **Fixed page position** to keep the pin at the same page coordinates. Drag the preview’s title bar to move the box around its pin. Drag the striped corner to resize it. Edits save automatically.
-3. Choose **Add operation**. Under **If**, select a button, slider threshold, checkbox state, text value, content visibility, scroll position, key, or another note’s state. Under **Do**, choose **Expand**, **Collapse**, **Alter**, or **Expand while true**.
+3. Choose **Add operation**. Under **Target**, pick the phase slider. Under **Condition**, choose **Value ≥** and enter 90. Under **Action**, choose **Expand**. The note opens when the slider reaches or crosses 90.
 4. Choose **Present**, then move the audience window to a projector or share it in your meeting.
 
 To move a note to a specific number, choose **Change note number** in that note. Choose **Rearrange Note** in Prepare to close gaps in the numbering.

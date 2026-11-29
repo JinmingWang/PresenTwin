@@ -7,6 +7,7 @@ const read = (file) => readFile(path.join(root, file), 'utf8');
 const brandIcon = await readFile(path.join(root, 'assets/presentwin.png'), 'base64');
 const modules = [
   'language',
+  'operations',
   'model',
   'icons',
   'import',

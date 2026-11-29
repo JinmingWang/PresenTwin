@@ -123,8 +123,14 @@ function presenterBridge(pageUrl) {
       sendReferences();
     }
     sendPins();
+    captureValue();
     if (!live) return;
-    observeConditions();
+    if (sampleDirty) {
+      sampleDirty = false;
+      observeConditions();
+      // Crossing an iframe in a single pointer move can omit the outgoing event.
+      if (hovered.size) updateHover(new Set([...hovered].filter(s=>resolved.get(s)?.matches(':hover'))));
+    }
     const copy = document.documentElement.cloneNode(true);
     const originals = document.documentElement.querySelectorAll('*');
     const clones = copy.querySelectorAll('*');
@@ -209,35 +215,81 @@ function presenterBridge(pageUrl) {
       (el.matches('select,textarea,input') ? '' : el.textContent);
     return (text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   }
-  function controlValue(el) {
-    return el.type === 'checkbox' ? String(el.checked) : String(el.value ?? '');
+  const buttonSelector = 'button,[role=button],input:is([type=button],[type=submit],[type=reset],[type=image])';
+  const controlSelector = buttonSelector + ',a[href],input,select,textarea,[contenteditable=true],[role=slider],[role=checkbox],[role=switch],[role=radio],[role=radiogroup],[role=listbox],[role=combobox],[role=textbox]';
+  let session = '', watched = [], previous = new Map();
+  let references = [], previousFacts = '', referencesDirty = true, sampleDirty = true;
+  let stateTargets = new WeakMap(), resolved = new Map();
+  let keys = [], pointerTargets = new WeakMap();
+  const held = new Map(), hovered = new Set();
+  let pointerInside = false;
+  function controlType(el) {
+    if (!el) return '';
+    const role = el.getAttribute('role');
+    if (el.matches('input[type=password],input[type=file],input[type=hidden]')) return '';
+    if (el.type === 'range' || role === 'slider') return 'slider';
+    if (role === 'switch') return 'switch';
+    if (el.type === 'checkbox' || role === 'checkbox') return 'checkbox';
+    if (el.type === 'radio' || role === 'radio' || role === 'radiogroup') return 'radio';
+    if (el.matches('select,[role=listbox],[role=combobox]')) return 'choice';
+    if (el.matches(buttonSelector)) return 'button';
+    if (el.matches('input,textarea,[role=textbox],[contenteditable=true]')) return 'text';
+    return '';
   }
-  function sample(fields) {
-    send('sample', { token: picking.token, ...fields });
+  function pickElement(el, panelOnly) {
+    if (panelOnly) {
+      for (let node = el; node && node !== document.scrollingElement; node = node.parentElement) {
+        if (scrollProgress(node) !== null) return node;
+      }
+      return null;
+    }
+    const label = el.closest('label');
+    return label?.control || el.closest(controlSelector) || el;
   }
+  function optionsFor(el) {
+    if (el instanceof HTMLSelectElement) return Array.from(el.options);
+    if (el.type === 'radio') {
+      if (!el.name) return [el];
+      return [...document.getElementsByName(el.name)].filter(r=>r.type === 'radio' && r.form === el.form);
+    }
+    const group = el.closest('[role=radiogroup]') || el;
+    const radio = group.matches('[role=radio],[role=radiogroup]');
+    const member = radio ? '[role=radio]' : '[role=option]';
+    const ids = ['aria-controls','aria-owns'].flatMap(attr=>(group.getAttribute(attr) || '').split(/\s+/)).filter(Boolean);
+    const lists = [group,...ids.map(id=>document.getElementById(id)).filter(Boolean)];
+    return [...new Set(lists.flatMap(list=>list.matches(member) ? [list] : [...list.querySelectorAll(member)]))];
+  }
+  function optionValue(el) {
+    if (el instanceof HTMLOptionElement || el instanceof HTMLInputElement) return el.value;
+    return el.getAttribute('data-value') ?? el.getAttribute('value') ?? (el.id || labelFor(el));
+  }
+  function isSelected(el) {
+    if (el instanceof HTMLOptionElement) return el.selected;
+    if (el.type === 'radio') return el.checked;
+    return (el.getAttribute('aria-selected') ?? el.getAttribute('aria-checked')) === 'true';
+  }
+  function disabled(el) { return el.matches(':disabled') || !!el.closest('[aria-disabled=true]'); }
   function scrollProgress(box) {
-    if (!box) return null;
+    if (!box || (box !== document.scrollingElement &&
+        !['auto','scroll','hidden','overlay'].includes(getComputedStyle(box).overflowY))) return null;
     const max = box.scrollHeight - (box === document.scrollingElement ? innerHeight : box.clientHeight);
     return max > 0 ? Math.min(100, Math.max(0, Math.round(100 * box.scrollTop / max))) : null;
   }
-  function scrollEvent(el) {
-    const root = el === document || el === document.scrollingElement;
-    const box = root ? document.scrollingElement : el;
-    const progress = scrollProgress(box);
-    if (picking?.trigger === 'scroll' && progress !== null) {
-      const rect = root ? {left:0, top:0, width:innerWidth, height:innerHeight} : box.getBoundingClientRect();
-      const at = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      const heading = at?.closest('section,article')?.querySelector('h1,h2,h3');
-      sample({signature:root ? '' : signature(box), selector:root ? '' : path(box),
-        value:String(progress), label:heading ? labelFor(heading) : ''});
-    }
-    if (live) observeConditions();
+  function describe(el) {
+    const control = controlType(el);
+    const scrollable = scrollProgress(el) !== null;
+    const options = ['choice','radio'].includes(control) ? optionsFor(el) : [];
+    return {control:control || (scrollable ? 'panel' : ''), scrollable, label:labelFor(el),
+      canReadSelection:options.some(o=>o instanceof HTMLOptionElement || o.type === 'radio' ||
+        o.hasAttribute('aria-selected') || o.hasAttribute('aria-checked')),
+      canReadNumber:el.type === 'range' || el.hasAttribute('aria-valuenow'),
+      canReadChecked:el.type === 'checkbox' || el.hasAttribute('aria-checked'),
+      signature:signature(el), disabled:disabled(el),
+      readOnly:el.matches('input[readonly],textarea[readonly],[aria-readonly=true]'),
+      min:el.getAttribute('min') ?? el.getAttribute('aria-valuemin') ?? '0',
+      max:el.getAttribute('max') ?? el.getAttribute('aria-valuemax') ?? '100',
+      options:options.map(o=>[optionValue(o),labelFor(o) || optionValue(o),disabled(o)])};
   }
-
-  let watched = [], session = '', previous = new Map();
-  const buttonSelector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],input[type="image"]';
-  const safeControl = el => el?.matches('input,textarea,select') &&
-    !['password','hidden','file','button','submit','image','reset'].includes(el.type);
   function isVisible(el) {
     if (!el) return false;
     // checkVisibility includes hidden ancestors, closed details and CSS visibility/opacity.
@@ -255,29 +307,48 @@ function presenterBridge(pageUrl) {
     return [...el.getClientRects()].some(rect => rect.width > 0 && rect.height > 0);
   }
   function sendAction(event) { send('action', {event, session}); }
-  function observeConditions() {
-    if (!live) return;
-    for (const {selector, kind} of watched) {
-      const el = selector ? find(selector) : document.scrollingElement;
-      let event;
-      if (kind === 'scroll') {
-        event = {type:'scroll', selector, selectors:[], progress:scrollProgress(el)};
-      } else if (kind === 'visibility') {
-        event = {type:kind, selectors:[selector], visible:isVisible(el)};
-      } else {
-        event = {type:'input', selectors:[selector], absent:!safeControl(el) || el.matches(':disabled,input[readonly],textarea[readonly]')};
-        if (!event.absent) {
-          event.value = controlValue(el);
-          event.range = el.type === 'range';
-          if (el.type === 'radio') event.radioChecked = el.checked;
-        }
-      }
-      const key = kind + ':' + selector, encoded = JSON.stringify(event);
-      if (previous.get(key) === encoded) continue;
-      event.initial = !previous.has(key);
-      previous.set(key, encoded);
-      sendAction(event);
+  function readObservation(el, kind) {
+    if (kind === 'visibility') return {value:isVisible(el)};
+    if (!el || disabled(el)) return {absent:true};
+    if (kind === 'scroll') return {value:scrollProgress(el)};
+    const control = controlType(el);
+    if (el.matches('input[readonly],textarea[readonly],[aria-readonly=true]')) return {absent:true};
+    if (kind === 'number' && control === 'slider') {
+      const raw = el.getAttribute('aria-valuenow') ?? el.value;
+      return raw != null && String(raw).trim() && Number.isFinite(Number(raw)) ? {value:Number(raw)} : {absent:true};
     }
+    if (kind === 'checked' && ['switch','checkbox'].includes(control)) {
+      const raw = el.getAttribute('aria-checked') ?? String(el.checked);
+      return ['true','false'].includes(raw) ? {value:raw === 'true'} : {absent:true};
+    }
+    if (kind === 'selection' && ['radio','choice'].includes(control)) {
+      const options = optionsFor(el);
+      if (!options.length) return {absent:true};
+      return {value:options.filter(isSelected).map(optionValue)};
+    }
+    if (kind === 'text' && control === 'text') return {value:el.value ?? el.textContent};
+    if (kind === 'legacy' && control) return {value:el.type === 'checkbox' ? String(el.checked) : el.value,
+      range:control === 'slider', absent:el.type === 'radio' && !el.checked};
+    return {absent:true};
+  }
+  function observeConditions(subscriptions = watched) {
+    if (!live) return;
+    for (const {selector,kind} of subscriptions) {
+      const state = readObservation(resolved.get(selector),kind);
+      const key = kind + ':' + selector, encoded = JSON.stringify(state);
+      if (previous.get(key) === encoded) continue;
+      sendAction({type:kind,selectors:[selector],...state,initial:!previous.has(key)});
+      previous.set(key,encoded);
+    }
+  }
+  function captureValue() {
+    if (picking?.mode !== 'value') return;
+    const el = picking.selector ? find(picking.selector) : document.scrollingElement;
+    const state = readObservation(el,picking.read);
+    const value = state.value == null ? null : String(state.value);
+    if (value === picking.lastValue) return;
+    picking.lastValue = value;
+    send('sample',{token:picking.token,value});
   }
   function visibilitySelector(el) {
     if (el.id) return path(el);
@@ -299,28 +370,20 @@ function presenterBridge(pageUrl) {
       referencesDirty = false;
       sendReferences();
     }
-    const kind = picking?.trigger;
-    if (['click','button','appears','disappears','checked','unchecked'].includes(kind) && e.type === 'click') {
+    if (picking?.mode === 'target' && e.type === 'click') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const visibility = kind === 'appears' || kind === 'disappears';
-      let chosen = el;
-      if (kind === 'button') chosen = el.closest(buttonSelector);
-      if (kind === 'click') chosen = el.closest('button,a,input,select,textarea,[role="button"]') || el;
-      if (kind === 'checked' || kind === 'unchecked') {
-        chosen = el.closest('input[type="checkbox"]') || el.closest('label')?.control;
-        if (chosen?.type !== 'checkbox') chosen = null;
+      const chosen = pickElement(el,picking.panelOnly);
+      if (!chosen) {
+        send('missing-panel',{token:picking.token});
+        return;
       }
-      if (chosen) sample({signature:signature(chosen), selector:visibility ? visibilitySelector(chosen) : path(chosen),
-        label:labelFor(chosen), value:['checked','unchecked'].includes(kind) ? String(kind === 'checked') : ''});
+      send('sample',{token:picking.token,selector:visibilitySelector(chosen),facts:describe(chosen)});
       return;
     }
-    if (safeControl(el) && (kind === 'input' ||
-        (['slider-ge','slider-lt'].includes(kind) && el.type === 'range') ||
-        (kind === 'option' && (el.matches('select') || el.type === 'radio')) ||
-        (kind === 'text' && !['range','radio','checkbox','select-one','select-multiple'].includes(el.type)))) {
-      sample({signature:signature(el), selector:path(el), label:labelFor(el), value:controlValue(el),
-        valueLabel:el.selectedOptions?.[0]?.label || el.value});
+    if (live && (e.type === 'input' || e.type === 'change')) {
+      const subscriptions = stateTargets.get(el);
+      if (subscriptions) observeConditions(subscriptions);
     }
     if (e.type === 'click' && el.closest('a[href]')) {
       const link = el.closest('a[href]');
@@ -334,17 +397,34 @@ function presenterBridge(pageUrl) {
         send('link');
       }
     }
-    if (live && e.type === 'click') sendAction({type:'click', selectors:matchingTargets(el)});
-    if (live) observeConditions();
+    if (live && e.type === 'click') {
+      const selectors = matchingTargets(el,'click');
+      if (selectors.length) sendAction({type:'click',selectors});
+    }
     schedule();
   }
-  function matchingTargets(el) {
-    return targets.filter(selector => {
-      const target = find(selector);
-      return target && target.contains(el);
-    });
+  function matchingTargets(el, channel) {
+    const selectors = [];
+    for (let node=el; node instanceof Element; node=node.parentElement) {
+      const matches = pointerTargets.get(node)?.get(channel);
+      if (matches) selectors.push(...matches);
+    }
+    return selectors;
   }
-  const held = new Map();
+  function updateHover(next, initial = false) {
+    const leaving = [...hovered].filter(s=>!next.has(s));
+    const entering = [...next].filter(s=>!hovered.has(s));
+    if (leaving.length) sendAction({type:'hover',selectors:leaving,value:false});
+    if (entering.length) sendAction({type:'hover',selectors:entering,value:true,initial});
+    hovered.clear();
+    for (const s of next) hovered.add(s);
+  }
+  for (const type of ['pointerover','pointerout']) addEventListener(type,e=>{
+    if (!live || e.pointerType === 'touch') return;
+    const next = type === 'pointerover' ? e.target : e.relatedTarget;
+    pointerInside = next instanceof Element;
+    updateHover(new Set(matchingTargets(next,'hover')));
+  },true);
   function press(key, selectors) {
     if (!live || !selectors.length || held.has(key)) return;
     held.set(key, selectors);
@@ -356,52 +436,54 @@ function presenterBridge(pageUrl) {
     held.delete(key);
     sendAction({type:'press', selectors:selectors.filter(s => ![...held.values()].some(list=>list.includes(s))), down:false});
   }
-  addEventListener('pointerdown', e => { if (e.button === 0) press(e.pointerId,matchingTargets(e.target)); }, true);
+  addEventListener('pointerdown', e => { if (e.button === 0) press(e.pointerId,matchingTargets(e.target,'press')); }, true);
   for (const type of ['pointerup','pointercancel']) addEventListener(type, e=>release(e.pointerId), true);
+  // Keep native select popups closed while choosing an object.
+  addEventListener('mousedown',e=>{
+    if (picking?.mode === 'target' && e.target.closest?.('select')) e.preventDefault();
+  },true);
   ['click', 'input', 'change'].forEach((t) => window.addEventListener(t, action, true));
   window.addEventListener(
     'scroll',
-    (e) => {
-      if (e.target === document || e.target instanceof Element) scrollEvent(e.target);
+    e => {
+      const node = e.target === document ? document.scrollingElement : e.target;
+      const subscriptions = stateTargets.get(node);
+      if (live && subscriptions) observeConditions(subscriptions);
       schedule();
-    },
-    true
+    },true
   );
-  let keys = [],
-    references = [],
-    previousFacts = '',
-    referencesDirty = true;
-  function sendReferences() {
-    const facts = references.map((selector) => {
+  function sendReferences(initial = false) {
+    const nodes = new Map();
+    const facts = references.map(selector=>{
       const el = selector ? find(selector) : document.scrollingElement;
-      if (!el) return [selector, null];
-      return [
-        selector,
-        {
-          signature: signature(el),
-          label: labelFor(el),
-          tag: el.localName,
-          role: el.getAttribute('role'),
-          type: el.type,
-          disabled: el.matches(':disabled'),
-          readOnly: el.matches('input[readonly],textarea[readonly]'),
-          radioValue: el.type === 'radio' ? el.value : undefined,
-          min: el.min,
-          max: el.max,
-          scrollable:
-            !el.getClientRects().length ||
-            el.scrollHeight > (selector ? el.clientHeight : innerHeight),
-          options:
-            el.tagName === 'SELECT'
-              ? Array.from(el.options, (opt) => [
-                  opt.value,
-                  opt.label,
-                  opt.matches(':disabled') || !!opt.closest('optgroup:disabled')
-                ])
-              : []
-        }
-      ];
+      nodes.set(selector,el);
+      return [selector,el ? describe(el) : null];
     });
+    resolved = nodes;
+    stateTargets = new WeakMap();
+    // Several operations on a control share one observation. Radio siblings can
+    // change the selected value without dispatching an event on the picked member.
+    for (const subscription of watched) {
+      const el = nodes.get(subscription.selector);
+      if (!el) continue;
+      const members = subscription.kind === 'selection' ? [el,...optionsFor(el)] : [el];
+      for (const member of new Set(members)) {
+        if (!stateTargets.has(member)) stateTargets.set(member,[]);
+        stateTargets.get(member).push(subscription);
+      }
+    }
+    pointerTargets = new WeakMap();
+    const over = new Set();
+    for (const {kind,selector} of targets) {
+      const el = nodes.get(selector);
+      if (!el) continue;
+      if (!pointerTargets.has(el)) pointerTargets.set(el,new Map());
+      const channels = pointerTargets.get(el);
+      if (!channels.has(kind)) channels.set(kind,[]);
+      channels.get(kind).push(selector);
+      if (kind === 'hover' && pointerInside && el.matches(':hover')) over.add(selector);
+    }
+    if (live) updateHover(over,initial);
     const encoded = JSON.stringify(facts);
     if (encoded !== previousFacts) {
       previousFacts = encoded;
@@ -412,7 +494,7 @@ function presenterBridge(pageUrl) {
   addEventListener('keydown', e => {
     if (!live || e.repeat || e.isComposing) return;
     if (['Enter',' '].includes(e.key) && e.target.closest?.(buttonSelector + ',a[href]'))
-      press(e.key,matchingTargets(e.target));
+      press(e.key,matchingTargets(e.target,'press'));
     if (keys.includes(e.key)) {
       heldKeys.add(e.key);
       sendAction({type:'key', value:e.key, down:true, selectors:[]});
@@ -424,17 +506,25 @@ function presenterBridge(pageUrl) {
   }
   addEventListener('keyup', e=>releaseKey(e.key), true);
   addEventListener('blur', () => {
+    pointerInside = false;
+    if (live) updateHover(new Set());
     for (const key of held.keys()) release(key);
     for (const key of heldKeys) releaseKey(key);
   });
   function referencesChanged() {
     referencesDirty = true;
+    sampleDirty = true;
     schedule();
   }
   addEventListener('resize', referencesChanged);
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
     if (e.source !== parent || !e.data) return;
+    if (e.data.pt === 'leave-hover') {
+      pointerInside = false;
+      if (live) updateHover(new Set());
+      return;
+    }
     if (e.data.pt === 'release-pointer') {
       release(e.data.id);
       return;
@@ -482,14 +572,13 @@ function presenterBridge(pageUrl) {
     if (e.data.pt !== 'config') return;
     notes = e.data.notes;
     targets = e.data.targets;
-    const previousToken = picking?.token;
-    picking = e.data.picking;
+    if (picking?.token !== e.data.picking?.token) picking = e.data.picking;
     keys = e.data.keys || [];
-    if (picking?.trigger === 'scroll' && picking.token !== previousToken) scrollEvent(document);
     const starting = e.data.live && (!live || session !== e.data.session);
     if (session !== e.data.session) {
       previous.clear();
       held.clear();
+      hovered.clear();
       heldKeys.clear();
     }
     session = e.data.session;
@@ -497,8 +586,10 @@ function presenterBridge(pageUrl) {
     live = e.data.live;
     references = e.data.references;
     referencesDirty = !starting;
+    sampleDirty = !starting;
     if (starting) {
-      sendReferences();
+      pointerInside = document.documentElement.matches(':hover');
+      sendReferences(true);
       observeConditions();
     }
     if (e.data.refresh) {
@@ -531,6 +622,7 @@ function presenterBridge(pageUrl) {
     schedule();
     // Canvas drawing, programmatic input values and moving anchors need no DOM mutation.
     setInterval(() => {
+      sampleDirty = true;
       if (live || notes.length) schedule();
     }, 240);
   }

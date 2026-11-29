@@ -5,37 +5,25 @@ function brokenReference(selector, signature) {
   return !target || !!(signature && target.signature !== signature);
 }
 function brokenOperation(op, ownerId) {
-  if (op.trigger === 'note')
-    return !!op.sourceNoteId && (op.sourceNoteId === ownerId || !selected.notes.some(n => n.id === op.sourceNoteId));
-  if (op.trigger === 'key' || !hasChoice(op)) return false;
-  if (isVisibility(op.trigger)) {
-    // A valid selector can deliberately refer to content that has not been created yet.
-    try { document.createDocumentFragment().querySelector(op.selector); return false; }
+  const {target,condition} = op, spec = CONDITIONS[condition.kind];
+  if (target.kind === 'note') return !!target.noteId && (target.noteId === ownerId || !selected.notes.some(n=>n.id === target.noteId));
+  if (target.kind === 'key' || !hasChoice(op)) return false;
+  if (spec.read === 'visibility') {
+    try { document.createDocumentFragment().querySelector(target.selector); return false; }
     catch { return true; }
   }
-  if (brokenReference(op.selector, op.signature)) return true;
-  const target = targetNames.get(op.selector);
-  if (!target) return false;
-  if (isScrollTrigger(op.trigger)) return !target.scrollable;
-  if (target.disabled) return true;
-  if (op.trigger === 'button')
-    return !(target.tag === 'button' || target.role === 'button' ||
-      (target.tag === 'input' && ['button','submit','reset','image'].includes(target.type)));
-  if (!isControl(op.trigger)) return false;
-  if (target.readOnly) return true;
-  const kind = inputKind(target.tag, target.type, op.value);
-  if (isSlider(op.trigger) || (op.trigger === 'input' && kind === 'slider-ge')) {
-    const threshold = Number(op.value);
-    return target.type !== 'range' || !op.value.trim() || !Number.isFinite(threshold) ||
-      threshold < Number(target.min || 0) || threshold > Number(target.max || 100);
-  }
-  if (isCheckbox(op.trigger)) return target.type !== 'checkbox';
-  if (op.trigger !== 'input' && op.trigger !== kind) return true;
-  if (target.type === 'radio') return target.radioValue !== op.value;
-  if (target.tag === 'select')
-    return !target.options.some(([value, , disabled]) => value === op.value && !disabled);
-  return !['input', 'textarea'].includes(target.tag) ||
-    ['button', 'hidden', 'file', 'password', 'submit', 'reset', 'image'].includes(target.type);
+  const selector = target.selector || '';
+  if (brokenReference(selector,target.signature)) return true;
+  const facts = targetNames.get(selector);
+  if (!facts) return false;
+  if (condition.kind === 'legacy-input') return false;
+  if (!conditionsFor(target,facts).includes(condition.kind)) return true;
+  if (spec.read === 'hover') return false;
+  if (facts.disabled || spec.read === 'scroll' && !facts.scrollable) return true;
+  if (facts.readOnly && ['checked','number','text','selection'].includes(spec.read)) return true;
+  if (spec.read === 'number') return Number(condition.value)<Number(facts.min) || Number(condition.value)>Number(facts.max);
+  if (spec.read === 'selection') return !facts.options.some(([v,,off])=>!off && v === condition.value);
+  return false;
 }
 function pageChangeWarning() {
   return L(
@@ -66,7 +54,7 @@ function markInvalidNotes() {
       if (sign) {
         sign.hidden = !invalid;
         if (invalid) {
-          const message = note.operations.some((op, i) => op.trigger === 'note' && broken[i])
+          const message = note.operations.some((op, i) => op.target.kind === 'note' && broken[i])
             ? L('An operation needs another source note.', '一项操作需要重新选择来源批注。')
             : pageChangeWarning();
           sign.setAttribute('aria-label', message);

@@ -165,52 +165,48 @@ function keyLabel(key) {
     }[key] || key
   );
 }
-function hasChoice(op) {
-  if (op.trigger === 'note') return op.sourceNoteId === null || !!op.sourceNoteId;
-  return isScrollTrigger(op.trigger) || op.trigger === 'key' ? op.value !== '' : !!op.selector;
-}
-function choiceLabel(op) {
-  if (!hasChoice(op)) return '';
-  if (op.trigger === 'note') {
-    const index = selected.notes.findIndex(n => n.id === op.sourceNoteId);
-    const source = op.sourceNoteId === null ? L('Any', '任意') :
-      index < 0 ? L('Missing note', '批注缺失') : noteLabel(selected.notes[index].number ?? index + 1);
-    return source + ' · ' + (op.value === 'expanded' ? L('Expanded', '展开') : L('Collapsed', '收起'));
+function targetLabel(target) {
+  if (target.kind === 'key') return target.key ? keyLabel(target.key) : L('Choose a key','选择按键');
+  if (target.kind === 'note') {
+    if (target.noteId === null) return L('Any other note','任意其他批注');
+    const index = selected.notes.findIndex(n=>n.id === target.noteId);
+    return index < 0 ? L('Choose a note','选择批注') : noteLabel(selected.notes[index].number ?? index+1);
   }
-  if (op.trigger === 'key') return keyLabel(op.value);
-  if (isScrollTrigger(op.trigger))
-    return [op.value + '%', op.label].filter(Boolean).join(' · ');
-  const target = targetNames.get(op.selector);
-  if (pickByClick(op.trigger)) return op.label || target?.label || op.selector;
-  let setting = op.valueLabel || target?.options?.find(([value]) => value === op.value)?.[1];
-  if (!setting && op.value === 'true') setting = L('Checked', '已勾选');
-  if (!setting && op.value === 'false') setting = L('Unchecked', '未勾选');
-  return [
-    op.label || target?.label || L('Selected control', '选定的控件'),
-    setting || op.value || L('Empty text', '空文本')
-  ].join(' · ');
+  if (target.kind === 'page') return L(...SOURCE_LABELS.page);
+  const facts = targetNames.get(target.selector);
+  const control = facts?.control || target.control;
+  const name = facts?.label || target.label || target.selector;
+  return [L(...(CONTROL_LABELS[control] || SOURCE_LABELS.element)),name].filter(Boolean).join(' · ');
 }
 function summaryOf(op) {
-  return (
-    [ruleLabel(op.trigger), choiceLabel(op)].join(' · ') +
-    ' → ' +
-    L(...ACTIONS[op.action])
-  );
-}
-function pickButtonLabel(trigger) {
-  if (isScrollTrigger(trigger)) return L('Choose position', '选择滚动位置');
-  if (trigger === 'key') return L('Press a key', '按下一个键');
-  return isControl(trigger) && !isCheckbox(trigger) ? L('Set on page', '在页面上设置') : L('Pick on page','在页面上选择');
+  const {condition} = op;
+  const value = condition.label ?? condition.value;
+  const unit = CONDITIONS[condition.kind].param === 'percent' ? '%' : '';
+  return [targetLabel(op.target),L(...CONDITIONS[condition.kind].labels) +
+    (value == null ? '' : ' ' + (value === '' ? '“”' : value) + unit),L(...ACTIONS[op.action])].join(' → ');
 }
 function finishCapture() {
   if (!picking?.sample || !draft || live) return;
+  const op = draft.operations[pickIndex];
+  const {sample,mode} = picking;
+  if (mode === 'target') {
+    const {selector,facts} = sample;
+    targetNames.set(selector,facts);
+    op.target = {kind:'element',selector,signature:facts.signature,label:facts.label,control:facts.control};
+    if (!conditionsFor(op.target,facts).includes(op.condition.kind)) op.condition = {kind:'clicked'};
+    if (CONDITIONS[op.condition.kind].param === 'option' && !facts.options.some(o=>o[0] === op.condition.value))
+      op.condition = {kind:op.condition.kind};
+  } else if (mode === 'key') op.target.key = sample.value;
+  else {
+    op.condition.value = sample.value;
+    delete op.condition.label;
+  }
   const index = pickIndex;
-  Object.assign(draft.operations[index], picking.sample);
-  rememberChanges();
   picking = false;
+  rememberChanges();
   renderOverlay();
   configure();
-  $('#note-list [data-operation="' + index + '"] .pick-target')?.focus({ preventScroll: true });
+  $('#note-list [data-operation="'+index+'"] [name=condition]')?.focus({preventScroll:true});
 }
 function renderSidebar() {
   const list = $('#note-list');
@@ -258,46 +254,6 @@ function stateSwitch(name, title, value, options) {
     <div class="state-switch" role="radiogroup" aria-labelledby="${name}-label">${choices}</div></div>`;
 }
 const commonKeys = [' ', 'Enter', 'Escape', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Tab'];
-function noteTriggerFields(op, i) {
-  const options = selected.notes.flatMap((note, index) => {
-    if (note.id === draft.id) return [];
-    return [`<option value="${safe(note.id)}" ${note.id === op.sourceNoteId ? 'selected' : ''}>${noteLabel(note.number ?? index + 1)}</option>`];
-  });
-  const any = op.sourceNoteId === null;
-  const hasSource = any || (op.sourceNoteId !== draft.id && selected.notes.some(note => note.id === op.sourceNoteId));
-  return `<div class="if-detail note-source">
-    <select name="source-note" aria-label="${L('Source note','来源批注')}"><option value="" disabled hidden ${hasSource ? '' : 'selected'}>${L('Choose a note','选择批注')}</option>
-      <option value="any" data-any ${any ? 'selected' : ''}>${L('Any other note','任意其他批注')}</option>${options.join('')}</select>
-    <select name="source-state-${i}" aria-label="${L('When','触发时机')}">
-      <option value="expanded" ${op.value === 'expanded' ? 'selected' : ''}>${L('Expanded','展开')}</option>
-      <option value="collapsed" ${op.value === 'collapsed' ? 'selected' : ''}>${L('Collapsed','收起')}</option></select></div>`;
-}
-const operationHints = {
-  click: ['Click the page item you picked, such as a link, image, or chart.', '点击选定的页面项目，例如链接、图片或图表。'],
-  button: ['Activate the chosen button with the mouse or keyboard.', '用鼠标或键盘按下选定的按钮。'],
-  'slider-ge': ['The slider value reaches or exceeds the saved value.', '滑块值大于或等于设定值时成立。'],
-  'slider-lt': ['The slider value falls below the saved value.', '滑块值小于设定值时成立。'],
-  checked: ['The chosen checkbox is checked. Use this for an on/off setting.', '选定的复选框已勾选。适用于可独立打开或关闭的设置。'],
-  unchecked: ['The chosen checkbox is unchecked.', '选定的复选框未勾选时成立。'],
-  text: ['The text in the field exactly matches the saved text.', '输入框中的文字与记录的文字完全一致时成立。'],
-  option: ['A dropdown or radio group has the specific option you picked.', '下拉列表或一组单选按钮选中了你指定的选项。'],
-  appears: ['The page shows the chosen element, including when it is first created.', '选定的元素显示时成立，包括新创建并显示的元素。'],
-  disappears: ['The chosen element is hidden or removed from the page.', '选定的元素被隐藏或从页面移除时成立。'],
-  scroll: ['Scroll progress in the chosen page or panel is at or above the saved percentage.', '页面或选定面板的滚动进度大于或等于设定百分比时成立。'],
-  'scroll-below': ['Scroll progress in the chosen page or panel is below the saved percentage.', '页面或选定面板的滚动进度小于设定百分比时成立。'],
-  key: ['Press the key you chose for this note.', '按下为这条批注选定的按键。'],
-  note: ['Another note expands or collapses to the state you chose.', '另一条批注变为选定的展开或收起状态。'],
-  input: ['The control matches the value saved by an earlier version of PresenTwin.', '控件的值与早期版本保存的设定值一致时成立。'],
-  expand: ['Open the note when the condition matches.', '条件满足时展开批注。'],
-  collapse: ['Close the note when the condition matches.', '条件满足时收起批注。'],
-  alter: ['Toggle the note each time the condition is triggered.', '每次触发时，展开已收起的批注，或收起已展开的批注。'],
-  follow: ['Keep the note open while the condition is true and close it when it becomes false.', '条件成立时展开批注，条件失效时自动收起。']
-};
-function operationOption(value, label, selected) {
-  const hint = safe(L(...operationHints[value]));
-  return `<option value="${value}" aria-description="${hint}" ${CSS.supports('appearance', 'base-select') ? '' : `title="${hint}"`} ${value === selected ? 'selected' : ''}>${safe(label)}</option>`;
-}
-
 function bindOperationHelp() {
   const list = $('#note-list');
   const tip = $('#operation-tip');
@@ -320,6 +276,7 @@ function bindOperationHelp() {
     if (!anchor) { hide(); return; }
     const choice = anchor.selectedOptions?.[0] || anchor;
     tip.textContent = choice.getAttribute('aria-description');
+    if (!tip.textContent) { hide(); return; }
     tip.showPopover();
     positionTip();
   }
@@ -333,30 +290,86 @@ function bindOperationHelp() {
     list.addEventListener(event, hide, true);
   list.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 }
-function operationFields(op, i) {
-  const kinds = op.trigger === 'input' ? [...Object.keys(RULES),'input'] : Object.keys(RULES);
-  const triggers = kinds.map(k => operationOption(k, ruleLabel(k), op.trigger)).join('');
-  const actions = Object.entries(ACTIONS).map(([k, labels]) => operationOption(k, L(...labels), op.action)).join('');
-  const choice = safe(choiceLabel(op));
-  let detail = '';
-  if (op.trigger === 'note') detail = noteTriggerFields(op, i);
-  else if (isVisibility(op.trigger)) {
-    detail = `<input class="if-detail" name="visibility-selector" aria-label="${L('CSS selector','CSS 选择器')}" placeholder="${L('Or enter a CSS selector','或输入 CSS 选择器')}" value="${safe(op.selector)}">`;
-  } else {
-    const common = op.trigger === 'key' ? `<select name="common-key" aria-label="${L('Or choose a key','或选择按键')}"><option value="" disabled ${!commonKeys.includes(op.value) ? 'selected' : ''}>${L('Or choose a key','或选择按键')}</option>${commonKeys.map(k=>`<option value="${k}" ${op.value === k ? 'selected' : ''}>${keyLabel(k)}</option>`).join('')}</select>` : '';
-    if (choice || common) detail = `<div class="if-detail"><span class="chosen-target" title="${choice}">${choice}</span>${common}</div>`;
+function selectOption(value,label,selected,hint='') {
+  return '<option value="'+safe(value)+'"'+(value === selected ? ' selected' : '')+
+    (hint ? ' aria-description="'+safe(hint)+'"'+(CSS.supports('appearance','base-select') ? '' : ' title="'+safe(hint)+'"') : '')+'>'+safe(label)+'</option>';
+}
+const observationHints = {
+  click:['Activate the picked element. With Expand while true, hold and release it.', '点击选定元素。配合“条件成立时展开”时，按住展开，松开收起。'],
+  hover:['The pointer is over the element or one of its children.', '指针位于元素或其子元素上。'],
+  visibility:['Tracks whether the page displays this element, even offscreen.', '监听元素是否显示，包括屏幕范围外的元素。'],
+  scroll:['Compare the vertical scroll percentage within the chosen page or panel.', '比较整页或选定面板内的纵向滚动百分比。'],
+  number:['Compare the slider value with the threshold you enter or capture.', '将滑块值与输入或采集的阈值比较。'],
+  checked:['Use the on or off state of the chosen checkbox or switch.', '读取选定复选框或开关的状态。'],
+  selection:['Watch the selected state of one option in the chosen list or radio group.', '监听列表或单选组中某个选项的选中状态。'],
+  text:['Match the exact text, including spaces.', '精确匹配文字，包括空格。'],
+  key:['Use the recorded key. With Expand while true, release it to close the note.', '监听指定按键。配合“条件成立时展开”时，松开按键会收起批注。'],
+  note:['Follow the chosen presenter note, or any other note.', '监听指定批注或任意其他批注。'],
+  legacy:['Match the value recorded by the older version.', '匹配旧版本记录的控件值。']
+};
+const actionHints = {
+  expand:['Open this note.','展开此批注。'],collapse:['Close this note.','收起此批注。'],
+  alter:['Toggle the note each time the condition is triggered.','每次触发时切换批注状态。'],
+  follow:['Open while the condition is true, then close.','条件成立时展开，失效时收起。']
+};
+function sourceFields(target) {
+  if (target.kind === 'page') return '';
+  if (target.kind === 'note') {
+    const choices = selected.notes.filter(n=>n.id !== draft.id);
+    return '<select name="source-note" aria-label="'+L('Source note','来源批注')+'"><option disabled value=""'+
+      (target.noteId !== null && !choices.some(n=>n.id === target.noteId) ? ' selected' : '')+'>'+L('Choose a note','选择批注')+'</option>'+
+      '<option data-any value="any"'+(target.noteId === null ? ' selected' : '')+'>'+L('Any other note','任意其他批注')+'</option>'+
+      choices.map(n=>selectOption(n.id,noteLabel(n.number ?? selected.notes.indexOf(n)+1),target.noteId)).join('')+'</select>';
   }
+  if (target.kind === 'key') return '<select name="common-key" aria-label="'+L('Choose a key','选择按键')+'"><option value="">'+L('Choose a key','选择按键')+'</option>'+
+    [...new Set([...commonKeys,...(target.key ? [target.key] : [])])].map(key=>selectOption(key,keyLabel(key),target.key)).join('')+
+    '</select><button type="button" class="btn" data-capture="key">'+L('Record key','录入按键')+'</button>';
+  const picked = !!target.selector;
+  return '<button type="button" class="btn pick-target" data-capture="target">'+(picked ?
+    L('Change target','更改对象') : L('Pick on page','在页面上选择'))+'</button>'+
+    (picked ? '<span class="chosen-target" title="'+safe(target.selector)+'">'+safe(targetLabel(target))+'</span>' : '');
+}
+function parameterFields(op, facts) {
+  const {condition,target} = op, param = CONDITIONS[condition.kind].param;
+  if (!param) return '';
+  const value = condition.value ?? '';
+  if (param === 'option') {
+    const options = facts?.options || [];
+    const prompt = '<option disabled'+(condition.value == null ? ' selected' : '')+'>'+L('Choose an option','选择选项')+'</option>';
+    const missing = condition.value != null && !options.some(o=>o[0] === value) ?
+      selectOption(value,condition.label ?? value,value) : '';
+    return '<select name="operand" aria-label="'+L('Option','选项')+'">'+prompt+missing+options.map(([v,label,disabled])=>
+      '<option value="'+safe(v)+'"'+(v === condition.value ? ' selected' : '')+(disabled ? ' disabled' : '')+'>'+safe(label)+'</option>').join('')+'</select>';
+  }
+  const numeric = param === 'number' || param === 'percent';
+  const label = param === 'percent' ? L('Percentage','百分比') : numeric ? L('Threshold','阈值') : L('Text','文字');
+  const limits = param === 'percent' ? ' min="0" max="100"' : param === 'number' && facts ?
+    ' min="'+safe(facts.min)+'" max="'+safe(facts.max)+'"' : '';
+  return '<label>'+label+' <input name="operand" type="'+(numeric ? 'number' : 'text')+'"'+
+    (numeric ? ' step="any"'+limits : '')+' value="'+safe(value)+'"></label>'+
+    '<button type="button" class="btn" data-capture="value"'+(target.kind === 'element' && !target.selector ? ' disabled' : '')+'>'+
+    L('Capture value','采集数值')+'</button>';
+}
+function operationFields(op,i) {
+  const {target,condition,action} = op;
+  const facts = targetNames.get(target.selector);
+  const kinds = conditionsFor(target,facts);
+  const field = (name,title,options) => '<label>'+title+' <select class="operation-select" name="'+name+'">'+options+'</select></label>';
+  const sources = Object.entries(SOURCE_LABELS).map(([k,labels])=>selectOption(k,L(...labels),target.kind)).join('');
+  const conditions = [...new Set([...kinds,condition.kind])].map(k=>selectOption(k,L(...CONDITIONS[k].labels),condition.kind,L(...observationHints[CONDITIONS[k].read]))).join('');
+  const actions = Object.entries(ACTIONS).map(([k,labels])=>selectOption(k,L(...labels),action,L(...actionHints[k]))).join('');
+  const selector = target.kind === 'element' ? '<details class="selector-entry"><summary>'+L('Use CSS selector','使用 CSS 选择器')+
+    '</summary><input name="selector" aria-label="'+L('CSS selector','CSS 选择器')+'" value="'+safe(target.selector)+'"></details>' : '';
   return `<fieldset class="operation" data-operation="${i}" aria-labelledby="operation-title-${i}">
     <div class="operation-head"><b id="operation-title-${i}">${L('Operation ','操作 ')}${i+1}</b>
-    <button type="button" class="remove-op" title="${L('Remove operation','移除操作')}" aria-label="${L('Remove operation ','移除操作 ')}${i+1}">${icon('close',13)}</button></div>
-    <div class="if-line"><label for="condition-${i}">${L('If','条件')}</label>
-      <select class="operation-select" aria-description="${safe(L(...operationHints[op.trigger]))}" id="condition-${i}" name="trigger">${triggers}</select>
-      ${op.trigger === 'note' ? '' : `<button type="button" class="btn pick-target">${pickButtonLabel(op.trigger)}</button>`}</div>
-    ${detail}
-    <p class="operation-problem" hidden>${op.trigger === 'note'
-      ? L('Choose another source note or remove this operation.', '请选择其他来源批注或移除此操作。')
-      : L('Check the selected target or value.', '请检查所选目标或数值。')}</p>
-    <label class="do-line">${L('Do', '执行')}<select class="operation-select" aria-description="${safe(L(...operationHints[op.action]))}" name="action-${i}">${actions}</select></label></fieldset>`;
+      <button type="button" class="remove-op" aria-label="${L('Remove operation ','移除操作 ')}${i+1}">${icon('close',13)}</button>
+    </div>
+    <div class="operation-row">${field('source',L('Target','触发对象'),sources)}${sourceFields(target)}</div>
+    ${selector}
+    <div class="operation-row">${field('condition',L('Condition','触发条件'),conditions)}${parameterFields(op,facts)}</div>
+    <div class="operation-row">${field('action',L('Action','执行动作'),actions)}</div>
+    <p class="operation-problem" hidden>${L('Check the target and condition.','请检查触发对象和条件。')}</p>
+  </fieldset>`;
 }
 function noteForm(n) {
   return `<form class="note-form"><div class="form-body">
@@ -388,47 +401,39 @@ function bindNoteForm(form) {
       return;
     }
     if (group) {
-      const op = draft.operations[Number(group.dataset.operation)];
-      if (field.name === 'trigger' && op.trigger !== field.value) {
-        picking = false;
-        if ((isScrollTrigger(op.trigger) && isScrollTrigger(field.value)) ||
-            (isSlider(op.trigger) && isSlider(field.value)) || (isVisibility(op.trigger) && isVisibility(field.value)) ||
-            (isCheckbox(op.trigger) && isCheckbox(field.value))) {
-          op.trigger = field.value;
-          if (isCheckbox(op.trigger)) op.value = String(op.trigger === 'checked');
-        } else {
-          draft.operations[Number(group.dataset.operation)] = {
-            trigger: field.value,
-            action: op.action,
-            ...(field.value === 'note' ? { sourceNoteId: '', value: 'expanded' } : { selector: '', value: '' })
-          };
+      const i = Number(group.dataset.operation), op = draft.operations[i];
+      picking = false;
+      switch (field.name) {
+        case 'source':
+          Object.assign(op,blankOperation(field.value),{action:op.action});
+          break;
+        case 'condition': {
+          const old = op.condition, kind = field.value;
+          op.condition = CONDITIONS[old.kind].param === CONDITIONS[kind].param ? {...old,kind} : {kind};
+          break;
         }
-        rememberChanges();
+        case 'operand':
+          if (!field.validity.valid) { field.reportValidity(); return; }
+          if (field.type === 'number' && field.value === '') delete op.condition.value;
+          else op.condition.value = field.value;
+          if (field.selectedOptions) op.condition.label = field.selectedOptions[0].textContent;
+          else delete op.condition.label;
+          break;
+        case 'common-key': op.target.key = field.value; break;
+        case 'source-note': op.target.noteId = field.selectedOptions[0].hasAttribute('data-any') ? null : field.value; break;
+        case 'selector':
+          op.target = {kind:'element',selector:field.value.trim()};
+          break;
+        case 'action': op.action = field.value; break;
+        default: return;
+      }
+      rememberChanges();
+      if (field.name === 'source' || field.name === 'condition' || field.name === 'selector') {
         renderOverlay();
-        configure();
-        document.getElementById(field.id)?.focus({preventScroll:true});
-        return;
-      }
-      if (field.name === 'common-key' && field.value) {
-        picking = false;
-        op.value = field.value;
-        rememberChanges();
-        renderOverlay();
-        configure();
-        return;
-      }
-      if (field.name === 'source-note')
-        op.sourceNoteId = field.selectedOptions[0].hasAttribute('data-any') ? null : field.value;
-      else if (field.name.startsWith('source-state-')) op.value = field.value;
-      else if (field.name.startsWith('action-')) {
-        op.action = field.value;
-        field.setAttribute('aria-description', L(...operationHints[op.action]));
-      }
-      else if (field.name === 'visibility-selector') {
-        op.selector = field.value.trim();
-        delete op.signature;
-        delete op.label;
-      }
+        $('#note-list [data-operation="'+i+'"] [name="'+field.name+'"]')?.focus({preventScroll:true});
+      } else markInvalidNotes();
+      configure();
+      return;
     } else if (field.name === 'text') {
       draft.text = field.value;
       const preview = $('[data-bubble="' + CSS.escape(noteId) + '"] .note-text');
@@ -440,33 +445,33 @@ function bindNoteForm(form) {
       if (draft.initiallyExpanded) editExpanded.add(noteId);
       else editExpanded.delete(noteId);
     }
-    rememberChanges(group ? 'operations' : field.name === 'text' ? 'text' : 'initiallyExpanded');
-    if (group) { configure(); markInvalidNotes(); }
+    rememberChanges(field.name === 'text' ? 'text' : 'initiallyExpanded');
   }
   form.oninput = e => { if (e.target.name === 'text') update(e); };
   form.onchange = e => { if (e.target.name !== 'text') update(e); };
   form.onsubmit = e => e.preventDefault();
-  form.querySelectorAll('.operation').forEach((group, i) => {
-    group.querySelector('.remove-op').onclick = () => {
+  form.onclick = event => {
+    const button = event.target.closest('.remove-op,[data-capture]');
+    if (!button) return;
+    const index = Number(button.closest('[data-operation]').dataset.operation);
+    if (button.matches('.remove-op')) {
       picking = false;
-      draft.operations.splice(i, 1);
+      draft.operations.splice(index,1);
       rememberChanges();
       configure();
       renderOverlay();
-    };
-    const pick = group.querySelector('.pick-target');
-    if (pick)
-      pick.onclick = () => {
-        picking = { trigger: draft.operations[i].trigger, token: newId(), sample: null };
-        pickIndex = i;
-        renderOverlay();
-        configure();
-        if (picking.trigger === 'key') $('#key-capture').focus();
-        else $('#stage').focus({ preventScroll: true });
-      };
-  });
+      return;
+    }
+    const op = draft.operations[index], mode = button.dataset.capture;
+    picking = {mode,token:newId(),selector:op.target.selector || '',read:CONDITIONS[op.condition.kind].read};
+    pickIndex = index;
+    renderOverlay();
+    configure();
+    if (mode === 'key') $('#key-capture').focus();
+    else $('#stage').focus({preventScroll:true});
+  };
   $('#add-operation').onclick = () => {
-    draft.operations.push({ trigger: 'click', action: 'expand', selector: '', value: '' });
+    draft.operations.push(blankOperation());
     rememberChanges();
     renderSidebar();
     configure();

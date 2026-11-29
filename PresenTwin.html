@@ -1257,15 +1257,7 @@ label.field {
   border-radius: 4px;
   min-width: 0;
 }
-.if-line, .do-line, .if-detail {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  margin-top: 4px;
-}
-.if-line label, .do-line { font-size: .82rem; font-weight: 650; }
-.operation select, .operation input.if-detail {
+.operation select, .operation-row input, .selector-entry input {
   min-width: 0;
   max-width: 100%;
   padding: 4px;
@@ -1274,7 +1266,6 @@ label.field {
   background: white;
   font: 400 .82rem var(--sans);
 }
-.note-source select:first-child { flex: 1; }
 .operation-select {
   flex: 0 1 auto;
   field-sizing: content;
@@ -1306,12 +1297,6 @@ label.field {
   color: white;
   font: 400 .82rem/1.4 var(--sans);
   pointer-events: none;
-}
-.if-line .pick-target { white-space: nowrap; min-height: 27px; padding: 3px 6px; }
-.operation input.if-detail { width: 100%; }
-.if-detail .chosen-target {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: .77rem; color: var(--muted);
 }
 .operation-head,
 .state-row,
@@ -1699,6 +1684,23 @@ label.field {
   }
 }
 
+.operation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 7px;
+}
+.operation-row label, .selector-entry { font-size: .82rem; }
+.operation-row label { min-width: 0; }
+.operation-row .btn { min-height: 27px; padding: 3px 6px; font-size: .8rem; }
+.operation-row input { max-width: 9em; }
+.operation-row input[type=number] { width: 5em; }
+.operation-row .chosen-target { flex-basis: 100%; overflow-wrap: anywhere; color: var(--muted); font-size: .8rem; }
+.selector-entry { margin-top: 4px; }
+.selector-entry summary { cursor: pointer; color: var(--muted); }
+.selector-entry input { width: 100%; }
+
     </style>
   </head>
   <body>
@@ -1736,54 +1738,284 @@ function bindLanguageControl(render) {
 }
 document.documentElement.lang = language;
 
-// Presenter notes carry their placement, visibility and operation settings.
-const RULES = {
-  click: ['Click a page item', '点击页面项目'],
-  button: ['Button press', '按下按钮'],
-  'slider-ge': ['Slider ≥', '滑块 ≥'],
-  'slider-lt': ['Slider <', '滑块 <'],
-  checked: ['Tick box', '勾选框'],
-  unchecked: ['Un-tick box', '取消勾选'],
-  text: ['Text entered', '输入文字'],
-  option: ['Option selected', '选中选项'],
-  appears: ['Content appears', '内容出现'],
-  disappears: ['Content disappears', '内容消失'],
-  'scroll-below': ['Scroll <', '滚动 <'],
-  scroll: ['Scroll >=', '滚动 >='],
-  key: ['Press a key', '按下一个键'],
-  note: ['Another note changes', '其他批注状态变化']
-};
+// Conditions describe an observation and its comparison. Controls contribute capabilities.
 const ACTIONS = {
-  expand: ['Expand', '展开'], collapse: ['Collapse', '收起'],
-  alter: ['Alter', '切换展开或收起'], follow: ['Expand while true', '条件成立时展开']
+  expand: ['Expand', '展开'],
+  collapse: ['Collapse', '收起'],
+  alter: ['Alter', '切换展开或收起'],
+  follow: ['Expand while true', '条件成立时展开']
 };
-const isVisibility = trigger => trigger === 'appears' || trigger === 'disappears';
-const isSlider = trigger => trigger === 'slider-ge' || trigger === 'slider-lt';
-const isCheckbox = trigger => trigger === 'checked' || trigger === 'unchecked';
-const isControl = trigger => isSlider(trigger) || isCheckbox(trigger) || ['text','option','input'].includes(trigger);
-const pickByClick = trigger => ['click','button'].includes(trigger) || isCheckbox(trigger) || isVisibility(trigger);
-
-function inputKind(tag, type, value) {
-  if (type === 'range') return 'slider-ge';
-  if (type === 'checkbox') return value === 'false' ? 'unchecked' : 'checked';
-  if (type === 'radio' || tag === 'select') return 'option';
-  if (tag === 'textarea' || tag === 'input') return 'text';
-  return 'input';
+const SOURCE_LABELS = {
+  element: ['Page element', '页面元素'],
+  page: ['Page scroll', '页面滚动'],
+  key: ['Keyboard', '键盘'],
+  note: ['Presenter note', '演讲者批注']
+};
+const CONTROL_LABELS = {
+  button: ['Button', '按钮'],
+  slider: ['Slider', '滑块'],
+  checkbox: ['Checkbox', '复选框'],
+  switch: ['Switch', '开关'],
+  choice: ['Choice list', '选项列表'],
+  radio: ['Radio group', '单选组'],
+  text: ['Text field', '文本框'],
+  panel: ['Scrollable panel', '滚动面板']
+};
+const CONDITIONS = {
+  clicked: { read: 'click', labels: ['Clicked', '被点击'] },
+  hovered: { read: 'hover', labels: ['Hovered', '指针悬停'] },
+  appears: { read: 'visibility', equals: true, labels: ['Appears', '出现'] },
+  disappears: { read: 'visibility', equals: false, labels: ['Disappears', '消失'] },
+  'value-ge': { read: 'number', compare: 'ge', param: 'number', labels: ['Value ≥', '数值 ≥'] },
+  'value-lt': { read: 'number', compare: 'lt', param: 'number', labels: ['Value <', '数值 <'] },
+  'scroll-ge': {
+    read: 'scroll',
+    compare: 'ge',
+    param: 'percent',
+    labels: ['Scroll progress ≥', '滚动进度 ≥']
+  },
+  'scroll-lt': {
+    read: 'scroll',
+    compare: 'lt',
+    param: 'percent',
+    labels: ['Scroll progress <', '滚动进度 <']
+  },
+  checked: { read: 'checked', equals: true, labels: ['Checked', '已勾选'] },
+  unchecked: { read: 'checked', equals: false, labels: ['Unchecked', '未勾选'] },
+  selected: { read: 'selection', equals: true, param: 'option', labels: ['Option selected', '选项被选中'] },
+  unselected: {
+    read: 'selection',
+    equals: false,
+    param: 'option',
+    labels: ['Option unselected', '选项未被选中']
+  },
+  equals: { read: 'text', param: 'text', labels: ['Text equals', '文字等于'] },
+  pressed: { read: 'key', labels: ['Key pressed', '按下按键'] },
+  expanded: { read: 'note', equals: 'expanded', labels: ['Expands', '展开时'] },
+  collapsed: { read: 'note', equals: 'collapsed', labels: ['Collapses', '收起时'] },
+  'legacy-input': { read: 'legacy', param: 'text', labels: ['Saved control value', '已存控件值'] }
+};
+const CAPABILITIES = {
+  element: ['clicked', 'hovered', 'appears', 'disappears'],
+  slider: ['value-ge', 'value-lt'],
+  panel: ['scroll-ge', 'scroll-lt'],
+  checkbox: ['checked', 'unchecked'],
+  choice: ['selected', 'unselected'],
+  text: ['equals'],
+  key: ['pressed'],
+  note: ['expanded', 'collapsed']
+};
+function conditionsFor(target, facts) {
+  if (target.kind !== 'element') return CAPABILITIES[target.kind === 'page' ? 'panel' : target.kind];
+  const control = facts?.control ?? target.control;
+  const family = control === 'radio' ? 'choice' : control === 'switch' ? 'checkbox' : control;
+  const kinds = [...CAPABILITIES.element];
+  const readable = {
+    choice: facts?.canReadSelection,
+    slider: facts?.canReadNumber,
+    checkbox: facts?.canReadChecked
+  };
+  if (family && Object.hasOwn(CAPABILITIES, family) && family !== 'panel' && readable[family] !== false)
+    kinds.push(...CAPABILITIES[family]);
+  if (facts?.scrollable || control === 'panel') kinds.push(...CAPABILITIES.panel);
+  return kinds;
 }
-function legacyInputKind(op) {
-  // Signatures from the picker contain the tag and input type. Older files without
-  // a signature keep their original value comparison until the page identifies the control.
-  try {
-    const [tag, , type] = JSON.parse(op.signature);
-    return inputKind(tag, type, op.value);
-  } catch { return 'input'; }
+function blankOperation(kind = 'element') {
+  const target = { kind };
+  if (kind === 'element') target.selector = '';
+  if (kind === 'key') target.key = '';
+  if (kind === 'note') target.noteId = '';
+  return { target, condition: { kind: conditionsFor(target)[0] }, action: 'expand' };
+}
+function legacyOperation(op, single, invalid) {
+  const selector = String(op.selector ?? '').trim(),
+    value = String(op.value ?? '');
+  const scroll = ['scroll', 'scroll-below'].includes(op.trigger);
+  const source =
+    op.trigger === 'note' || op.trigger === 'key'
+      ? op.trigger
+      : scroll && (single || !selector)
+        ? 'page'
+        : 'element';
+  const { target } = blankOperation(source);
+  const mapping = {
+    click: 'clicked',
+    button: 'clicked',
+    'slider-ge': 'value-ge',
+    'slider-lt': 'value-lt',
+    scroll: 'scroll-ge',
+    'scroll-below': 'scroll-lt',
+    checked: 'checked',
+    unchecked: 'unchecked',
+    option: 'selected',
+    text: 'equals',
+    appears: 'appears',
+    disappears: 'disappears',
+    input: 'legacy-input',
+    key: 'pressed',
+    note: value
+  };
+  if (!Object.hasOwn(mapping, op.trigger)) throw invalid();
+  let kind = mapping[op.trigger];
+  if (source === 'key') target.key = value;
+  if (source === 'note') {
+    if (single || !CAPABILITIES.note.includes(value)) throw invalid();
+    target.noteId = op.sourceNoteId;
+  }
+  if (source === 'element') {
+    Object.assign(target, { selector }, savedSignature(op));
+    if (op.label) target.label = String(op.label).slice(0, 100);
+    const controls = {
+      button: 'button',
+      'slider-ge': 'slider',
+      'slider-lt': 'slider',
+      checked: 'checkbox',
+      unchecked: 'checkbox',
+      option: 'choice',
+      text: 'text',
+      scroll: 'panel',
+      'scroll-below': 'panel'
+    };
+    if (controls[op.trigger]) target.control = controls[op.trigger];
+    if (kind === 'legacy-input' && target.signature) {
+      try {
+        const [tag, , type] = JSON.parse(target.signature);
+        if (type === 'range') kind = 'value-ge';
+        else if (type === 'checkbox') kind = value === 'false' ? 'unchecked' : 'checked';
+        else if (type === 'radio' || tag === 'select') kind = 'selected';
+        else if (tag === 'input' || tag === 'textarea') kind = 'equals';
+      } catch {
+        /* Resolve older unsigned references when the page opens. */
+      }
+    }
+  }
+  if (
+    single &&
+    ((['click', 'input'].includes(op.trigger) && !selector) ||
+      (scroll && !value.trim()) || (source === 'key' && !value))
+  )
+    throw invalid();
+  const condition = { kind };
+  if (
+    CONDITIONS[kind]?.param &&
+    (value !== '' || (!CONDITIONS[kind].compare && ['text', 'option', 'input'].includes(op.trigger) && selector))
+  )
+    condition.value = value;
+  if (op.valueLabel) condition.label = String(op.valueLabel).slice(0, 100);
+  return { target, condition, action: op.action };
+}
+function normalizeOperation(raw, single, invalid) {
+  if (!raw || !Object.hasOwn(ACTIONS, raw.action)) throw invalid();
+  const { target, condition, action } = raw.target ? raw : legacyOperation(raw, single, invalid);
+  if (
+    !target ||
+    !Object.hasOwn(SOURCE_LABELS, target.kind) ||
+    !condition ||
+    !Object.hasOwn(CONDITIONS, condition.kind)
+  )
+    throw invalid();
+  const { kind } = target,
+    spec = CONDITIONS[condition.kind];
+  if (
+    (kind === 'element' && typeof target.selector !== 'string') ||
+    (kind === 'key' && typeof target.key !== 'string') ||
+    (kind === 'note' && target.noteId !== null && typeof target.noteId !== 'string') ||
+    (kind === 'element'
+      ? ['note', 'key'].includes(spec.read)
+      : !conditionsFor(target).includes(condition.kind))
+  )
+    throw invalid();
+  const clean = { kind };
+  if (kind === 'element') {
+    Object.assign(clean, { selector: target.selector.trim() }, savedSignature(target));
+    if (Object.hasOwn(CONTROL_LABELS, target.control)) clean.control = target.control;
+    if (target.label) clean.label = String(target.label).slice(0, 100);
+  } else if (kind === 'note') clean.noteId = target.noteId;
+  else if (kind === 'key') clean.key = target.key;
+  const when = { kind: condition.kind };
+  if (spec.param && condition.value != null) {
+    const value = String(condition.value);
+    if (
+      spec.compare &&
+      (!value.trim() ||
+        !Number.isFinite(Number(value)) ||
+        (spec.param === 'percent' && (Number(value) < 0 || Number(value) > 100)))
+    )
+      throw invalid();
+    when.value = value;
+    if (condition.label) when.label = String(condition.label).slice(0, 100);
+  }
+  return { target: clean, condition: when, action };
+}
+function hasChoice({ target, condition }) {
+  if (
+    (target.kind === 'element' && !target.selector) ||
+    (target.kind === 'key' && !target.key) ||
+    (target.kind === 'note' && target.noteId === '')
+  )
+    return false;
+  return !CONDITIONS[condition.kind].param || condition.value != null;
+}
+function observationFor(op) {
+  const read = CONDITIONS[op.condition.kind].read;
+  return read === 'click' && op.action === 'follow' ? 'press' : read;
+}
+// The index has already matched the observation channel and source.
+function conditionResult({ condition }, event) {
+  const spec = CONDITIONS[condition.kind];
+  if (event.absent) return false;
+  const observed = event.value;
+  if (spec.compare)
+    return (
+      observed != null &&
+      (spec.compare === 'ge'
+        ? Number(observed) >= Number(condition.value)
+        : Number(observed) < Number(condition.value))
+    );
+  if (spec.read === 'selection')
+    return Array.isArray(observed) && observed.includes(condition.value) === spec.equals;
+  if (spec.read === 'legacy')
+    return event.range ? Number(observed) >= Number(condition.value) : String(observed) === condition.value;
+  if (spec.read === 'text') return observed === condition.value;
+  if (spec.read === 'key' || spec.read === 'click') return event.down !== false;
+  if (spec.read === 'hover') return observed === true;
+  return observed === spec.equals;
+}
+function operationIndex(notes) {
+  const byChannel = new Map(),
+    start = [];
+  let order = 0;
+  for (const note of notes)
+    for (const op of note.operations) {
+      if (!hasChoice(op)) continue;
+      const channel = observationFor(op),
+        { target } = op;
+      const key =
+        target.kind === 'key' ? target.key : target.kind === 'note' ? target.noteId : target.selector || '';
+      if (!byChannel.has(channel)) byChannel.set(channel, new Map());
+      const sources = byChannel.get(channel);
+      if (!sources.has(key)) sources.set(key, []);
+      const entry = { note, op, order: order++ };
+      sources.get(key).push(entry);
+      if (op.action === 'follow' && ['key', 'press', 'note', 'hover'].includes(channel)) start.push(entry);
+    }
+  return { byChannel, start };
+}
+function subscribers(index, event) {
+  if (event.type === 'start') return index.start;
+  const sources = index.byChannel.get(event.type);
+  if (!sources) return [];
+  const keys =
+    event.type === 'key'
+      ? [event.value]
+      : event.type === 'note'
+        ? [event.sourceNoteId, null]
+        : event.selectors;
+  if (keys.length === 1) return sources.get(keys[0]) || [];
+  return keys.flatMap((key) => sources.get(key) || []).sort((a, b) => a.order - b.order);
 }
 
-// The original scroll trigger already meant "at or beyond" in saved notes.
-function isScrollTrigger(trigger) {
-  return trigger === 'scroll' || trigger === 'scroll-below';
-}
-
+// Presenter notes carry their placement, visibility and operation settings.
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -1873,77 +2105,8 @@ function normalizeNote(note, id) {
       : {anchor: pos.anchor, x: pos.x, y: pos.y, ...savedSignature(pos)}} : {}),
     ...(anchorSelector ? { anchorSelector: String(anchorSelector) } : {}),
     initiallyExpanded: visibleInitially(note),
-    operations: operations.map((op) => {
-      if (!op || (op.trigger !== 'input' && !Object.hasOwn(RULES, op.trigger)) || !Object.hasOwn(ACTIONS, op.action))
-        throw invalid();
-      const trigger = op.trigger === 'input' ? legacyInputKind(op) : op.trigger;
-      const selector = String(op.selector ?? '').trim(),
-        value = String(op.value ?? '');
-      if (op.trigger === 'note') {
-        // null means any other note. An empty string is an unfinished choice.
-        if (legacy || !['expanded', 'collapsed'].includes(value) ||
-            (op.sourceNoteId !== null && typeof op.sourceNoteId !== 'string'))
-          throw invalid();
-        return { trigger: 'note', sourceNoteId: op.sourceNoteId, value, action: op.action };
-      }
-      if (legacy && ['click', 'input'].includes(op.trigger) && !selector) throw invalid();
-      if (legacy && op.trigger === 'key' && !value) throw invalid();
-      if (
-        isScrollTrigger(op.trigger) && (legacy || value !== '') &&
-        (!value.trim() ||
-          !Number.isFinite(Number(value)) ||
-          Number(value) < 0 ||
-          Number(value) > 100)
-      )
-        throw invalid();
-      return {
-        ...savedSignature(op),
-        trigger,
-        action: op.action,
-        selector: op.trigger === 'key' || (legacy && isScrollTrigger(op.trigger)) ? '' : selector,
-        value: op.trigger === 'click' ? '' : value,
-        ...(typeof op.label === 'string' && op.label ? { label: op.label.slice(0, 100) } : {}),
-        ...(typeof op.valueLabel === 'string' && op.valueLabel
-          ? { valueLabel: op.valueLabel.slice(0, 100) }
-          : {})
-      };
-    })
+    operations: operations.map(op => normalizeOperation(op,legacy,invalid))
   };
-}
-
-// null means that the event concerns another condition or target; false is a
-// meaningful result for "Expand while true".
-function conditionResult(op, event) {
-  if (isScrollTrigger(op.trigger)) {
-    if (event.type !== 'scroll' || (event.selector || '') !== (op.selector || '') || op.value === '') return null;
-    if (event.progress == null) return false;
-    return op.trigger === 'scroll-below' ? event.progress < Number(op.value) : event.progress >= Number(op.value);
-  }
-  if (op.trigger === 'note') {
-    if (event.type !== 'note' || !event.sourceNoteId ||
-        (op.sourceNoteId !== null && event.sourceNoteId !== op.sourceNoteId)) return null;
-    return event.value === op.value;
-  }
-  if (op.trigger === 'key')
-    return event.type === 'key' && event.value === op.value ? event.down !== false : null;
-  if (!event.selectors?.includes(op.selector)) return null;
-  if (isVisibility(op.trigger))
-    return event.type === 'visibility' ? event.visible === (op.trigger === 'appears') : null;
-  if (op.trigger === 'click' || op.trigger === 'button') {
-    if (op.action === 'follow') return event.type === 'press' ? event.down : null;
-    return event.type === 'click' ? true : null;
-  }
-  if (!isControl(op.trigger) || event.type !== 'input') return null;
-  if (event.absent || event.radioChecked === false) return false;
-  if (isSlider(op.trigger) || (op.trigger === 'input' && event.range)) {
-    if (!event.range || op.value === '') return false;
-    return op.trigger === 'slider-lt' ? Number(event.value) < Number(op.value) : Number(event.value) >= Number(op.value);
-  }
-  if (isCheckbox(op.trigger)) return event.value === String(op.trigger === 'checked');
-  return event.value === op.value;
-}
-function ruleMatches(op, event) {
-  return conditionResult(op, event) === true;
 }
 
 function libraryView(projects, favorite, query, sort) {
@@ -2037,8 +2200,8 @@ function projectRecord(data) {
   });
   for (const note of notes) {
     for (const op of note.operations) {
-      if (op.trigger === 'note' && importedIds.has(op.sourceNoteId))
-        op.sourceNoteId = importedIds.get(op.sourceNoteId);
+      if (op.target.kind === 'note' && importedIds.has(op.target.noteId))
+        op.target.noteId = importedIds.get(op.target.noteId);
     }
   }
   return {
@@ -2843,8 +3006,8 @@ function guideContent() {
     [
       L('Set the initial state and operations', '设置初始状态和触发操作'),
       L(
-        '<p>Choose the initial state of the note. Under <b>If</b>, choose the condition. Under <b>Do</b>, choose what happens when it matches. If several operations match the same event, the last matching operation decides the state.</p><ul><li>Pick a page item, button or checkbox on the page. For sliders, choose ≥ or &lt; and capture a threshold. For text or an option, capture the value to match.</li><li>Use <b>Content appears</b> or <b>Content disappears</b> for panels that open, close, get created or get removed. Pick an element or enter its CSS selector if it does not exist yet. These conditions track whether the page displays the content, even offscreen.</li><li>For scroll progress, choose <b>Scroll &lt;</b> or <b>Scroll &gt;=</b>, scroll the page or panel, and click <b>Use this position</b>. You can also choose a key or follow another note’s expanded or collapsed state.</li><li><b>Expand</b> and <b>Collapse</b> set the note’s state. <b>Alter</b> toggles it each time the condition becomes true. <b>Expand while true</b> starts by checking the condition, then expands and collapses the note as it changes. With a button or key, the note opens while it is held.</li></ul>',
-        '<p>先选择批注的初始状态。在<b>条件</b>中选择何时触发，在<b>执行</b>中选择如何改变批注。同一事件匹配多项操作时，最后一项决定批注的状态。</p><ul><li>在页面上选择项目、按钮或复选框。对于滑块，选择 ≥ 或 &lt;，再设置阈值。对于文本或选项，记录要匹配的值。</li><li>面板的显示、隐藏、创建和移除可以使用<b>内容出现</b>或<b>内容消失</b>。在页面上选择元素，元素尚未创建时也可以输入 CSS 选择器。页面上已显示的内容即使滚出视口，仍视为显示。</li><li>对于滚动进度，选择<b>滚动 &lt;</b>或<b>滚动 &gt;=</b>，滚动页面或面板后点击<b>使用这个位置</b>。也可以选择按键，或指定另一条批注的展开或收起状态。</li><li><b>展开</b>和<b>收起</b>设置批注状态。<b>切换展开或收起</b>在条件每次成立时切换状态。<b>条件成立时展开</b>从演示开始就检查条件，成立时展开，失效时收起。用于按钮或按键时，按住即展开，松开即收起。</li></ul>'
+        '<p>Choose <b>Add operation</b>. Under <b>Target</b>, choose <b>Pick on page</b> and click the element. Under <b>Condition</b>, choose what it must do. Under <b>Action</b>, choose how the note responds.</p><ul><li>For example, pick the phase slider, choose <b>Value ≥</b>, enter 90, and choose <b>Expand</b>. You can also choose <b>Capture value</b>, move the slider, and choose <b>Use this value</b>.</li><li>Pick a checkbox or switch for checked or unchecked conditions. For a dropdown or radio group, choose the option to watch. Page elements also support clicks, hover, appearance, and disappearance. Use <b>Use CSS selector</b> for content that will appear later.</li><li>Choose <b>Page scroll</b> for a whole-page percentage, or enable <b>Pick enclosing scroll panel</b> in the picker and click inside the panel. Choose <b>Keyboard</b> to record a key or <b>Presenter note</b> to follow another note.</li><li><b>Alter</b> toggles the note on each trigger. <b>Expand while true</b> follows the condition in both directions. With a click or key it follows the press and release. When several operations match the same event, the last match decides the state.</li></ul>',
+        '<p>点击<b>添加操作</b>。在<b>触发对象</b>中点击<b>在页面上选择</b>，再点击要监听的元素。在<b>触发条件</b>中选择何时触发，在<b>执行动作</b>中选择批注如何响应。</p><ul><li>例如，选中相位滑块，在<b>数值 ≥</b>后输入 90，执行动作选<b>展开</b>。也可以点击<b>采集数值</b>，移动滑块，再点击<b>使用此值</b>。</li><li>复选框和开关可监听勾选或取消勾选；下拉列表和单选组可指定要监听的选项。页面元素也支持点击、悬停、出现和消失。对于稍后才会出现的元素，选择<b>使用 CSS 选择器</b>。</li><li>选择<b>页面滚动</b>可设置整页进度，要监听面板，勾选<b>选择所在滚动面板</b>并点击面板内部。选择<b>键盘</b>可录入按键，选择<b>演讲者批注</b>可监听另一条批注。</li><li><b>切换展开或收起</b>会在每次触发时切换批注状态。<b>条件成立时展开</b>会在条件失效时收起，点击和按键则在松开时收起。同一事件匹配多项操作时，由最后匹配的操作决定状态。</li></ul>'
       )
     ],
     [
@@ -3009,8 +3172,14 @@ function presenterBridge(pageUrl) {
       sendReferences();
     }
     sendPins();
+    captureValue();
     if (!live) return;
-    observeConditions();
+    if (sampleDirty) {
+      sampleDirty = false;
+      observeConditions();
+      // Crossing an iframe in a single pointer move can omit the outgoing event.
+      if (hovered.size) updateHover(new Set([...hovered].filter(s=>resolved.get(s)?.matches(':hover'))));
+    }
     const copy = document.documentElement.cloneNode(true);
     const originals = document.documentElement.querySelectorAll('*');
     const clones = copy.querySelectorAll('*');
@@ -3095,35 +3264,81 @@ function presenterBridge(pageUrl) {
       (el.matches('select,textarea,input') ? '' : el.textContent);
     return (text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   }
-  function controlValue(el) {
-    return el.type === 'checkbox' ? String(el.checked) : String(el.value ?? '');
+  const buttonSelector = 'button,[role=button],input:is([type=button],[type=submit],[type=reset],[type=image])';
+  const controlSelector = buttonSelector + ',a[href],input,select,textarea,[contenteditable=true],[role=slider],[role=checkbox],[role=switch],[role=radio],[role=radiogroup],[role=listbox],[role=combobox],[role=textbox]';
+  let session = '', watched = [], previous = new Map();
+  let references = [], previousFacts = '', referencesDirty = true, sampleDirty = true;
+  let stateTargets = new WeakMap(), resolved = new Map();
+  let keys = [], pointerTargets = new WeakMap();
+  const held = new Map(), hovered = new Set();
+  let pointerInside = false;
+  function controlType(el) {
+    if (!el) return '';
+    const role = el.getAttribute('role');
+    if (el.matches('input[type=password],input[type=file],input[type=hidden]')) return '';
+    if (el.type === 'range' || role === 'slider') return 'slider';
+    if (role === 'switch') return 'switch';
+    if (el.type === 'checkbox' || role === 'checkbox') return 'checkbox';
+    if (el.type === 'radio' || role === 'radio' || role === 'radiogroup') return 'radio';
+    if (el.matches('select,[role=listbox],[role=combobox]')) return 'choice';
+    if (el.matches(buttonSelector)) return 'button';
+    if (el.matches('input,textarea,[role=textbox],[contenteditable=true]')) return 'text';
+    return '';
   }
-  function sample(fields) {
-    send('sample', { token: picking.token, ...fields });
+  function pickElement(el, panelOnly) {
+    if (panelOnly) {
+      for (let node = el; node && node !== document.scrollingElement; node = node.parentElement) {
+        if (scrollProgress(node) !== null) return node;
+      }
+      return null;
+    }
+    const label = el.closest('label');
+    return label?.control || el.closest(controlSelector) || el;
   }
+  function optionsFor(el) {
+    if (el instanceof HTMLSelectElement) return Array.from(el.options);
+    if (el.type === 'radio') {
+      if (!el.name) return [el];
+      return [...document.getElementsByName(el.name)].filter(r=>r.type === 'radio' && r.form === el.form);
+    }
+    const group = el.closest('[role=radiogroup]') || el;
+    const radio = group.matches('[role=radio],[role=radiogroup]');
+    const member = radio ? '[role=radio]' : '[role=option]';
+    const ids = ['aria-controls','aria-owns'].flatMap(attr=>(group.getAttribute(attr) || '').split(/\s+/)).filter(Boolean);
+    const lists = [group,...ids.map(id=>document.getElementById(id)).filter(Boolean)];
+    return [...new Set(lists.flatMap(list=>list.matches(member) ? [list] : [...list.querySelectorAll(member)]))];
+  }
+  function optionValue(el) {
+    if (el instanceof HTMLOptionElement || el instanceof HTMLInputElement) return el.value;
+    return el.getAttribute('data-value') ?? el.getAttribute('value') ?? (el.id || labelFor(el));
+  }
+  function isSelected(el) {
+    if (el instanceof HTMLOptionElement) return el.selected;
+    if (el.type === 'radio') return el.checked;
+    return (el.getAttribute('aria-selected') ?? el.getAttribute('aria-checked')) === 'true';
+  }
+  function disabled(el) { return el.matches(':disabled') || !!el.closest('[aria-disabled=true]'); }
   function scrollProgress(box) {
-    if (!box) return null;
+    if (!box || (box !== document.scrollingElement &&
+        !['auto','scroll','hidden','overlay'].includes(getComputedStyle(box).overflowY))) return null;
     const max = box.scrollHeight - (box === document.scrollingElement ? innerHeight : box.clientHeight);
     return max > 0 ? Math.min(100, Math.max(0, Math.round(100 * box.scrollTop / max))) : null;
   }
-  function scrollEvent(el) {
-    const root = el === document || el === document.scrollingElement;
-    const box = root ? document.scrollingElement : el;
-    const progress = scrollProgress(box);
-    if (picking?.trigger === 'scroll' && progress !== null) {
-      const rect = root ? {left:0, top:0, width:innerWidth, height:innerHeight} : box.getBoundingClientRect();
-      const at = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      const heading = at?.closest('section,article')?.querySelector('h1,h2,h3');
-      sample({signature:root ? '' : signature(box), selector:root ? '' : path(box),
-        value:String(progress), label:heading ? labelFor(heading) : ''});
-    }
-    if (live) observeConditions();
+  function describe(el) {
+    const control = controlType(el);
+    const scrollable = scrollProgress(el) !== null;
+    const options = ['choice','radio'].includes(control) ? optionsFor(el) : [];
+    return {control:control || (scrollable ? 'panel' : ''), scrollable, label:labelFor(el),
+      canReadSelection:options.some(o=>o instanceof HTMLOptionElement || o.type === 'radio' ||
+        o.hasAttribute('aria-selected') || o.hasAttribute('aria-checked')),
+      canReadNumber:el.type === 'range' || el.hasAttribute('aria-valuenow'),
+      canReadChecked:el.type === 'checkbox' || el.hasAttribute('aria-checked'),
+      signature:signature(el), disabled:disabled(el),
+      readOnly:el.matches('input[readonly],textarea[readonly],[aria-readonly=true]'),
+      min:el.getAttribute('min') ?? el.getAttribute('aria-valuemin') ?? '0',
+      max:el.getAttribute('max') ?? el.getAttribute('aria-valuemax') ?? '100',
+      options:options.map(o=>[optionValue(o),labelFor(o) || optionValue(o),disabled(o)])};
   }
-
-  let watched = [], session = '', previous = new Map();
-  const buttonSelector = 'button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],input[type="image"]';
-  const safeControl = el => el?.matches('input,textarea,select') &&
-    !['password','hidden','file','button','submit','image','reset'].includes(el.type);
   function isVisible(el) {
     if (!el) return false;
     // checkVisibility includes hidden ancestors, closed details and CSS visibility/opacity.
@@ -3141,29 +3356,48 @@ function presenterBridge(pageUrl) {
     return [...el.getClientRects()].some(rect => rect.width > 0 && rect.height > 0);
   }
   function sendAction(event) { send('action', {event, session}); }
-  function observeConditions() {
-    if (!live) return;
-    for (const {selector, kind} of watched) {
-      const el = selector ? find(selector) : document.scrollingElement;
-      let event;
-      if (kind === 'scroll') {
-        event = {type:'scroll', selector, selectors:[], progress:scrollProgress(el)};
-      } else if (kind === 'visibility') {
-        event = {type:kind, selectors:[selector], visible:isVisible(el)};
-      } else {
-        event = {type:'input', selectors:[selector], absent:!safeControl(el) || el.matches(':disabled,input[readonly],textarea[readonly]')};
-        if (!event.absent) {
-          event.value = controlValue(el);
-          event.range = el.type === 'range';
-          if (el.type === 'radio') event.radioChecked = el.checked;
-        }
-      }
-      const key = kind + ':' + selector, encoded = JSON.stringify(event);
-      if (previous.get(key) === encoded) continue;
-      event.initial = !previous.has(key);
-      previous.set(key, encoded);
-      sendAction(event);
+  function readObservation(el, kind) {
+    if (kind === 'visibility') return {value:isVisible(el)};
+    if (!el || disabled(el)) return {absent:true};
+    if (kind === 'scroll') return {value:scrollProgress(el)};
+    const control = controlType(el);
+    if (el.matches('input[readonly],textarea[readonly],[aria-readonly=true]')) return {absent:true};
+    if (kind === 'number' && control === 'slider') {
+      const raw = el.getAttribute('aria-valuenow') ?? el.value;
+      return raw != null && String(raw).trim() && Number.isFinite(Number(raw)) ? {value:Number(raw)} : {absent:true};
     }
+    if (kind === 'checked' && ['switch','checkbox'].includes(control)) {
+      const raw = el.getAttribute('aria-checked') ?? String(el.checked);
+      return ['true','false'].includes(raw) ? {value:raw === 'true'} : {absent:true};
+    }
+    if (kind === 'selection' && ['radio','choice'].includes(control)) {
+      const options = optionsFor(el);
+      if (!options.length) return {absent:true};
+      return {value:options.filter(isSelected).map(optionValue)};
+    }
+    if (kind === 'text' && control === 'text') return {value:el.value ?? el.textContent};
+    if (kind === 'legacy' && control) return {value:el.type === 'checkbox' ? String(el.checked) : el.value,
+      range:control === 'slider', absent:el.type === 'radio' && !el.checked};
+    return {absent:true};
+  }
+  function observeConditions(subscriptions = watched) {
+    if (!live) return;
+    for (const {selector,kind} of subscriptions) {
+      const state = readObservation(resolved.get(selector),kind);
+      const key = kind + ':' + selector, encoded = JSON.stringify(state);
+      if (previous.get(key) === encoded) continue;
+      sendAction({type:kind,selectors:[selector],...state,initial:!previous.has(key)});
+      previous.set(key,encoded);
+    }
+  }
+  function captureValue() {
+    if (picking?.mode !== 'value') return;
+    const el = picking.selector ? find(picking.selector) : document.scrollingElement;
+    const state = readObservation(el,picking.read);
+    const value = state.value == null ? null : String(state.value);
+    if (value === picking.lastValue) return;
+    picking.lastValue = value;
+    send('sample',{token:picking.token,value});
   }
   function visibilitySelector(el) {
     if (el.id) return path(el);
@@ -3185,28 +3419,20 @@ function presenterBridge(pageUrl) {
       referencesDirty = false;
       sendReferences();
     }
-    const kind = picking?.trigger;
-    if (['click','button','appears','disappears','checked','unchecked'].includes(kind) && e.type === 'click') {
+    if (picking?.mode === 'target' && e.type === 'click') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const visibility = kind === 'appears' || kind === 'disappears';
-      let chosen = el;
-      if (kind === 'button') chosen = el.closest(buttonSelector);
-      if (kind === 'click') chosen = el.closest('button,a,input,select,textarea,[role="button"]') || el;
-      if (kind === 'checked' || kind === 'unchecked') {
-        chosen = el.closest('input[type="checkbox"]') || el.closest('label')?.control;
-        if (chosen?.type !== 'checkbox') chosen = null;
+      const chosen = pickElement(el,picking.panelOnly);
+      if (!chosen) {
+        send('missing-panel',{token:picking.token});
+        return;
       }
-      if (chosen) sample({signature:signature(chosen), selector:visibility ? visibilitySelector(chosen) : path(chosen),
-        label:labelFor(chosen), value:['checked','unchecked'].includes(kind) ? String(kind === 'checked') : ''});
+      send('sample',{token:picking.token,selector:visibilitySelector(chosen),facts:describe(chosen)});
       return;
     }
-    if (safeControl(el) && (kind === 'input' ||
-        (['slider-ge','slider-lt'].includes(kind) && el.type === 'range') ||
-        (kind === 'option' && (el.matches('select') || el.type === 'radio')) ||
-        (kind === 'text' && !['range','radio','checkbox','select-one','select-multiple'].includes(el.type)))) {
-      sample({signature:signature(el), selector:path(el), label:labelFor(el), value:controlValue(el),
-        valueLabel:el.selectedOptions?.[0]?.label || el.value});
+    if (live && (e.type === 'input' || e.type === 'change')) {
+      const subscriptions = stateTargets.get(el);
+      if (subscriptions) observeConditions(subscriptions);
     }
     if (e.type === 'click' && el.closest('a[href]')) {
       const link = el.closest('a[href]');
@@ -3220,17 +3446,34 @@ function presenterBridge(pageUrl) {
         send('link');
       }
     }
-    if (live && e.type === 'click') sendAction({type:'click', selectors:matchingTargets(el)});
-    if (live) observeConditions();
+    if (live && e.type === 'click') {
+      const selectors = matchingTargets(el,'click');
+      if (selectors.length) sendAction({type:'click',selectors});
+    }
     schedule();
   }
-  function matchingTargets(el) {
-    return targets.filter(selector => {
-      const target = find(selector);
-      return target && target.contains(el);
-    });
+  function matchingTargets(el, channel) {
+    const selectors = [];
+    for (let node=el; node instanceof Element; node=node.parentElement) {
+      const matches = pointerTargets.get(node)?.get(channel);
+      if (matches) selectors.push(...matches);
+    }
+    return selectors;
   }
-  const held = new Map();
+  function updateHover(next, initial = false) {
+    const leaving = [...hovered].filter(s=>!next.has(s));
+    const entering = [...next].filter(s=>!hovered.has(s));
+    if (leaving.length) sendAction({type:'hover',selectors:leaving,value:false});
+    if (entering.length) sendAction({type:'hover',selectors:entering,value:true,initial});
+    hovered.clear();
+    for (const s of next) hovered.add(s);
+  }
+  for (const type of ['pointerover','pointerout']) addEventListener(type,e=>{
+    if (!live || e.pointerType === 'touch') return;
+    const next = type === 'pointerover' ? e.target : e.relatedTarget;
+    pointerInside = next instanceof Element;
+    updateHover(new Set(matchingTargets(next,'hover')));
+  },true);
   function press(key, selectors) {
     if (!live || !selectors.length || held.has(key)) return;
     held.set(key, selectors);
@@ -3242,52 +3485,54 @@ function presenterBridge(pageUrl) {
     held.delete(key);
     sendAction({type:'press', selectors:selectors.filter(s => ![...held.values()].some(list=>list.includes(s))), down:false});
   }
-  addEventListener('pointerdown', e => { if (e.button === 0) press(e.pointerId,matchingTargets(e.target)); }, true);
+  addEventListener('pointerdown', e => { if (e.button === 0) press(e.pointerId,matchingTargets(e.target,'press')); }, true);
   for (const type of ['pointerup','pointercancel']) addEventListener(type, e=>release(e.pointerId), true);
+  // Keep native select popups closed while choosing an object.
+  addEventListener('mousedown',e=>{
+    if (picking?.mode === 'target' && e.target.closest?.('select')) e.preventDefault();
+  },true);
   ['click', 'input', 'change'].forEach((t) => window.addEventListener(t, action, true));
   window.addEventListener(
     'scroll',
-    (e) => {
-      if (e.target === document || e.target instanceof Element) scrollEvent(e.target);
+    e => {
+      const node = e.target === document ? document.scrollingElement : e.target;
+      const subscriptions = stateTargets.get(node);
+      if (live && subscriptions) observeConditions(subscriptions);
       schedule();
-    },
-    true
+    },true
   );
-  let keys = [],
-    references = [],
-    previousFacts = '',
-    referencesDirty = true;
-  function sendReferences() {
-    const facts = references.map((selector) => {
+  function sendReferences(initial = false) {
+    const nodes = new Map();
+    const facts = references.map(selector=>{
       const el = selector ? find(selector) : document.scrollingElement;
-      if (!el) return [selector, null];
-      return [
-        selector,
-        {
-          signature: signature(el),
-          label: labelFor(el),
-          tag: el.localName,
-          role: el.getAttribute('role'),
-          type: el.type,
-          disabled: el.matches(':disabled'),
-          readOnly: el.matches('input[readonly],textarea[readonly]'),
-          radioValue: el.type === 'radio' ? el.value : undefined,
-          min: el.min,
-          max: el.max,
-          scrollable:
-            !el.getClientRects().length ||
-            el.scrollHeight > (selector ? el.clientHeight : innerHeight),
-          options:
-            el.tagName === 'SELECT'
-              ? Array.from(el.options, (opt) => [
-                  opt.value,
-                  opt.label,
-                  opt.matches(':disabled') || !!opt.closest('optgroup:disabled')
-                ])
-              : []
-        }
-      ];
+      nodes.set(selector,el);
+      return [selector,el ? describe(el) : null];
     });
+    resolved = nodes;
+    stateTargets = new WeakMap();
+    // Several operations on a control share one observation. Radio siblings can
+    // change the selected value without dispatching an event on the picked member.
+    for (const subscription of watched) {
+      const el = nodes.get(subscription.selector);
+      if (!el) continue;
+      const members = subscription.kind === 'selection' ? [el,...optionsFor(el)] : [el];
+      for (const member of new Set(members)) {
+        if (!stateTargets.has(member)) stateTargets.set(member,[]);
+        stateTargets.get(member).push(subscription);
+      }
+    }
+    pointerTargets = new WeakMap();
+    const over = new Set();
+    for (const {kind,selector} of targets) {
+      const el = nodes.get(selector);
+      if (!el) continue;
+      if (!pointerTargets.has(el)) pointerTargets.set(el,new Map());
+      const channels = pointerTargets.get(el);
+      if (!channels.has(kind)) channels.set(kind,[]);
+      channels.get(kind).push(selector);
+      if (kind === 'hover' && pointerInside && el.matches(':hover')) over.add(selector);
+    }
+    if (live) updateHover(over,initial);
     const encoded = JSON.stringify(facts);
     if (encoded !== previousFacts) {
       previousFacts = encoded;
@@ -3298,7 +3543,7 @@ function presenterBridge(pageUrl) {
   addEventListener('keydown', e => {
     if (!live || e.repeat || e.isComposing) return;
     if (['Enter',' '].includes(e.key) && e.target.closest?.(buttonSelector + ',a[href]'))
-      press(e.key,matchingTargets(e.target));
+      press(e.key,matchingTargets(e.target,'press'));
     if (keys.includes(e.key)) {
       heldKeys.add(e.key);
       sendAction({type:'key', value:e.key, down:true, selectors:[]});
@@ -3310,17 +3555,25 @@ function presenterBridge(pageUrl) {
   }
   addEventListener('keyup', e=>releaseKey(e.key), true);
   addEventListener('blur', () => {
+    pointerInside = false;
+    if (live) updateHover(new Set());
     for (const key of held.keys()) release(key);
     for (const key of heldKeys) releaseKey(key);
   });
   function referencesChanged() {
     referencesDirty = true;
+    sampleDirty = true;
     schedule();
   }
   addEventListener('resize', referencesChanged);
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
     if (e.source !== parent || !e.data) return;
+    if (e.data.pt === 'leave-hover') {
+      pointerInside = false;
+      if (live) updateHover(new Set());
+      return;
+    }
     if (e.data.pt === 'release-pointer') {
       release(e.data.id);
       return;
@@ -3368,14 +3621,13 @@ function presenterBridge(pageUrl) {
     if (e.data.pt !== 'config') return;
     notes = e.data.notes;
     targets = e.data.targets;
-    const previousToken = picking?.token;
-    picking = e.data.picking;
+    if (picking?.token !== e.data.picking?.token) picking = e.data.picking;
     keys = e.data.keys || [];
-    if (picking?.trigger === 'scroll' && picking.token !== previousToken) scrollEvent(document);
     const starting = e.data.live && (!live || session !== e.data.session);
     if (session !== e.data.session) {
       previous.clear();
       held.clear();
+      hovered.clear();
       heldKeys.clear();
     }
     session = e.data.session;
@@ -3383,8 +3635,10 @@ function presenterBridge(pageUrl) {
     live = e.data.live;
     references = e.data.references;
     referencesDirty = !starting;
+    sampleDirty = !starting;
     if (starting) {
-      sendReferences();
+      pointerInside = document.documentElement.matches(':hover');
+      sendReferences(true);
       observeConditions();
     }
     if (e.data.refresh) {
@@ -3417,6 +3671,7 @@ function presenterBridge(pageUrl) {
     schedule();
     // Canvas drawing, programmatic input values and moving anchors need no DOM mutation.
     setInterval(() => {
+      sampleDirty = true;
       if (live || notes.length) schedule();
     }, 240);
   }
@@ -3942,6 +4197,7 @@ function startLive() {
   audience = popup;
   live = true;
   operationSession = newId();
+  liveOperations = operationIndex(selected.notes);
   conditionHistory.clear();
   drag = null;
   $('#pins').classList.remove('dragging');
@@ -3994,54 +4250,29 @@ window.addEventListener('pagehide', () => {
 function stageMessage(message) {
   $('#stage')?.contentWindow.postMessage(message, '*');
 }
+let liveOperations;
 function configure(refresh = false) {
   if (!selected || !stageReady) return;
-  const visibleNotes = selected.notes;
-  const references = [
-    ...new Set(
-      visibleNotes
-        .flatMap((n) => [
-          pinAnchor(n),
-          ...n.operations
-            .filter((op) => isScrollTrigger(op.trigger) || op.selector)
-            .map((op) => op.selector)
-        ])
-        .filter((ref) => typeof ref === 'string')
-    )
-  ];
-  const notes = visibleNotes.map((n) => ({
-    id: n.id,
-    selector: n.anchorSelector || '',
-    position: n.position
-  }));
-  const targets = [
-    ...new Set(selected.notes.flatMap((n) => n.operations.map((op) => op.selector).filter(Boolean)))
-  ];
-  const keys = [
-    ...new Set(
-      selected.notes.flatMap((n) =>
-        n.operations.filter((op) => op.trigger === 'key' && hasChoice(op)).map((op) => op.value)
-      )
-    )
-  ];
-  const capture = picking
-    ? { token: picking.token, trigger: isScrollTrigger(picking.trigger) ? 'scroll' : picking.trigger }
-    : false;
-  const observations = new Map();
-  for (const note of visibleNotes) for (const op of note.operations) {
-    if (!hasChoice(op)) continue;
-    const kind = isScrollTrigger(op.trigger) ? 'scroll' : isVisibility(op.trigger) ? 'visibility' :
-      isControl(op.trigger) ? 'input' : null;
-    if (kind) observations.set(kind + ':' + op.selector, {kind, selector:op.selector});
+  const index = live ? liveOperations : operationIndex(selected.notes);
+  const references = new Set();
+  const notes = selected.notes.map(n=>{
+    if (pinAnchor(n)) references.add(pinAnchor(n));
+    for (const {target} of n.operations) {
+      if (target.kind === 'page' || target.selector) references.add(target.selector || '');
+    }
+    return {id:n.id,selector:n.anchorSelector || '',position:n.position};
+  });
+  const targets = [], watched = [];
+  for (const [kind,sources] of index.byChannel) {
+    if (kind === 'key' || kind === 'note') continue;
+    const list = ['click','hover','press'].includes(kind) ? targets : watched;
+    for (const selector of sources.keys()) list.push({kind,selector});
   }
-  stageMessage({pt:'config', notes, targets, references, keys, picking:capture, live, refresh,
-    session:operationSession, watched:[...observations.values()]});
+  stageMessage({pt:'config',notes,references:[...references],targets,watched,
+    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,session:operationSession});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
-}
-function ruleLabel(type) {
-  return type === 'input' ? L('Saved control value', '已存控件值') : L(...RULES[type]);
 }
 window.addEventListener('message', (e) => {
   if (!selected) return;
@@ -4071,44 +4302,45 @@ window.addEventListener('message', (e) => {
   if (msg.type === 'placement-needed' && locating && locating.token === msg.token)
     beginPlace(locating.note, locating.kind, locating.mode);
   if (msg.type === 'target-names' && Array.isArray(msg.names)) {
+    const previous = targetNames;
     targetNames = new Map(msg.names);
-    // Files predating picker signatures need the real control to identify their condition.
-    let changed = false;
-    for (const note of selected.notes) note.operations.forEach((op,i) => {
-      if (op.trigger !== 'input') return;
-      const el = targetNames.get(op.selector);
-      if (!el) return;
-      const kind = inputKind(el.tag, el.type, op.value);
-      if (kind === 'input') return;
-      op.trigger = kind;
-      if (draft?.id === note.id && draft.operations[i]?.trigger === 'input') draft.operations[i].trigger = kind;
-      changed = true;
+    let redraw = false;
+    for (const note of selected.notes) note.operations.forEach((op,i)=>{
+      const facts = targetNames.get(op.target.selector);
+      if (!facts) return;
+      if (!live && op.condition.kind === 'legacy-input') {
+        const kind = {slider:'value-ge',choice:'selected',radio:'selected',text:'equals',
+          checkbox:op.condition.value === 'false' ? 'unchecked' : 'checked'}[facts.control];
+        if (kind) {
+          op.condition = CONDITIONS[kind].param ? {...op.condition,kind} : {kind};
+          op.target.control = facts.control;
+          if (draft?.id === note.id) draft.operations[i] = structuredClone(op);
+        }
+      }
+      if (draft?.id === note.id && previous.get(op.target.selector) !== undefined &&
+          JSON.stringify(previous.get(op.target.selector)) === JSON.stringify(facts)) return;
+      if (draft?.id === note.id) redraw = true;
     });
-    if (changed && !live) renderSidebar();
+    if (redraw && !live && !picking) renderSidebar();
     markInvalidNotes();
     for (const row of document.querySelectorAll('#note-list [data-entry]')) {
-      const note = selected.notes.find((n) => n.id === row.dataset.entry);
-      row.querySelectorAll('[data-summary]').forEach((el) => {
+      const note = selected.notes.find(n=>n.id === row.dataset.entry);
+      row.querySelectorAll('[data-summary]').forEach(el=>{
         el.textContent = summaryOf(note.operations[Number(el.dataset.summary)]);
-      });
-      row.querySelectorAll('[data-operation] .chosen-target').forEach((el) => {
-        el.title = el.textContent = choiceLabel(
-          draft.operations[Number(el.closest('[data-operation]').dataset.operation)]
-        );
       });
     }
   }
   if (msg.type === 'sample' && picking && picking.token === msg.token && draft && !live) {
-    picking.sample = {
-      signature: String(msg.signature || ''),
-      selector: String(msg.selector || ''),
-      value: String(msg.value ?? ''),
-      label: String(msg.label || ''),
-      valueLabel: String(msg.valueLabel || '')
-    };
-    if (pickByClick(picking.trigger)) finishCapture();
-    else updateCapturePreview();
+    if (picking.mode === 'target' && msg.facts && typeof msg.selector === 'string') {
+      picking.sample = {selector:msg.selector,facts:msg.facts};
+      finishCapture();
+    } else if (picking.mode === 'value') {
+      picking.sample = msg.value == null ? null : {value:String(msg.value)};
+      updateCapturePreview();
+    }
   }
+  if (msg.type === 'missing-panel' && picking?.token === msg.token)
+    tell(L('Click inside a scrollable panel. For the whole page, choose Page scroll.', '请点击可滚动面板内部。要监听整页，请选择“页面滚动”。'));
   if (msg.type === 'link')
     tell(
       L(
@@ -4136,36 +4368,36 @@ function applyOperations(event) {
   if (event.type === 'note') transition(event.sourceNoteId, event.value);
   else events.push(event);
   for (const cause of events) {
-    for (const note of selected.notes) {
+    const results = new Map();
+    for (const {note,op} of subscribers(liveOperations,cause)) {
       if (cause.type === 'note' && note.id === cause.sourceNoteId) continue;
-      let open;
-      for (const candidate of note.operations) {
-        if (!hasChoice(candidate)) continue;
-        let truth = conditionResult(candidate, cause);
-        if (cause.type === 'start' && candidate.action === 'follow') {
-          if (['click','button','key'].includes(candidate.trigger)) truth = false;
-          if (candidate.trigger === 'note') truth = true; // Evaluate all source notes below.
-        }
-        if (truth == null) continue;
-        if (candidate.trigger === 'note' && candidate.action === 'follow') {
-          truth = selected.notes.some(source => source.id !== note.id &&
-            (candidate.sourceNoteId === null || candidate.sourceNoteId === source.id) &&
-            expanded.has(source.id) === (candidate.value === 'expanded'));
-        }
-        if (brokenOperation(candidate, note.id) && !(candidate.action === 'follow' && truth === false)) continue;
-        const wasTrue = conditionHistory.get(candidate);
-        conditionHistory.set(candidate, truth);
-        if (candidate.action !== 'follow' && (!truth || cause.initial)) continue;
-        if (candidate.action === 'alter' && wasTrue &&
-            !['click','button','note'].includes(candidate.trigger)) continue;
-        open = candidate.action === 'follow' ? truth : candidate.action === 'alter' ? !expanded.has(note.id) : candidate.action === 'expand';
+      const read = CONDITIONS[op.condition.kind].read;
+      let truth = cause.type === 'start' ? false : conditionResult(op,cause);
+      if (read === 'note' && op.action === 'follow') {
+        const source = op.target.noteId, wantOpen = op.condition.kind === 'expanded';
+        truth = source === null ? selected.notes.some(n=>n.id !== note.id && expanded.has(n.id) === wantOpen) :
+          expanded.has(source) === wantOpen;
       }
-      if (open !== undefined) transition(note.id, open ? 'expanded' : 'collapsed');
+      if (brokenOperation(op,note.id)) {
+        if (op.action !== 'follow') continue;
+        truth = false;
+      }
+      const wasTrue = conditionHistory.get(op);
+      conditionHistory.set(op,truth);
+      if (op.action !== 'follow' && (!truth || cause.initial)) continue;
+      if (op.action === 'alter' && wasTrue && !['click','note'].includes(read)) continue;
+      const open = op.action === 'follow' ? truth : op.action === 'alter' ? !expanded.has(note.id) : op.action === 'expand';
+      results.set(note.id,open);
     }
+    for (const [id,open] of results) transition(id,open ? 'expanded' : 'collapsed');
   }
   if (visited.expanded.size || visited.collapsed.size) renderOverlay();
 }
 
+// The parent also sees the iframe boundary when the pointer moves onto a pin or toolbar.
+window.addEventListener('pointerout', event => {
+  if (live && event.target === $('#stage')) stageMessage({pt:'leave-hover'});
+},true);
 // A press may begin inside the scaled page and end in its margins or on a note.
 for (const type of ['pointerup','pointercancel']) window.addEventListener(type, e => {
   if (live) stageMessage({pt:'release-pointer', id:e.pointerId});
@@ -4582,36 +4814,22 @@ function renderCaptureHelp() {
     box.replaceChildren();
     return;
   }
-  const hint = {
-    click: L('Click the item you’ll use during your talk.', '点击演示时要使用的页面项目。'),
-    button: L('Click the button to watch.', '点击要监听的按钮。'),
-    checked: L('Click the checkbox to watch for a check mark.', '点击要监听勾选的复选框。'),
-    unchecked: L('Click the checkbox to watch for an empty box.', '点击要监听取消勾选的复选框。'),
-    appears: L('Click the content while it is visible.', '在内容可见时点击它。'),
-    disappears: L('Click the content that will disappear.', '点击稍后会消失的内容。'),
-    'slider-ge': L('Move a slider to the minimum matching value.', '将滑块移到满足条件的最小值。'),
-    'slider-lt': L('Move a slider to the cutoff. Lower values match.', '将滑块移到分界值，低于此值时触发。'),
-    text: L('Enter the text to match, then use this setting.', '输入要匹配的文字，然后确认设置。'),
-    option: L('Choose an option on the page, then use this setting.', '在页面上选择一个选项，然后确认设置。'),
-    input: L(
-      'On the page, choose an option, move a slider, tick a box or enter text. Then save that setting.',
-      '在页面上选择选项、移动滑块、勾选方框或输入文字，然后确认设置。'
-    ),
-    'scroll-below': L(
-      'Scroll the page or a panel to choose a percentage. The action triggers below that percentage.',
-      '滚动页面或面板，选择一个百分比。滚动进度低于该百分比时触发。'
-    ),
-    scroll: L(
-      'Scroll the page or a panel to choose a percentage. The action triggers at or beyond that percentage.',
-      '滚动页面或面板，选择一个百分比。滚动进度达到或超过该百分比时触发。'
-    ),
-    key: L('Press the key you’ll use during your talk.', '按下演示时要使用的键。')
-  }[picking.trigger];
+  const hint = picking.mode === 'target' ? L('Click the element to use as the target.', '点击要作为触发对象的元素。') :
+    picking.mode === 'key' ? L('Press the key to record.', '请按下要录入的键。') :
+    L('Adjust the chosen target, then use its current value.', '调节选定对象，然后确认当前值。');
   box.innerHTML = `<div class="pick-banner"><div><strong>${hint}</strong><span id="capture-preview" aria-live="polite"></span></div><div class="capture-actions">
-    ${picking.trigger === 'key' ? `<button class="btn primary" id="key-capture">${L('Listen for key', '录入按键')}</button>` : ''}
-    ${(isControl(picking.trigger) && !isCheckbox(picking.trigger)) || isScrollTrigger(picking.trigger) ? `<button class="btn primary" id="use-sample" disabled>${isControl(picking.trigger) ? L('Use this setting', '使用此设置') : L('Use this position', '使用这个位置')}</button>` : ''}
+    ${picking.mode === 'target' ? `<label><input type="checkbox" id="pick-panel" ${picking.panelOnly ? 'checked' : ''}> ${L('Pick enclosing scroll panel', '选择所在滚动面板')}</label>` : ''}
+    ${picking.mode === 'key' ? `<button class="btn primary" id="key-capture">${L('Record key', '录入按键')}</button>` : ''}
+    ${picking.mode === 'value' ? `<button class="btn primary" id="use-sample" disabled>${L('Use this value', '使用此值')}</button>` : ''}
     <button class="btn" id="cancel-capture">${L('Cancel', '取消')}</button></div></div>`;
   $('#cancel-capture').onclick = cancelPick;
+  const panel = $('#pick-panel');
+  if (panel) panel.onchange = () => {
+    picking.panelOnly = panel.checked;
+    picking.token = newId();
+    configure();
+    $('#stage').focus({preventScroll:true});
+  };
   if ($('#use-sample')) $('#use-sample').onclick = finishCapture;
   if ($('#key-capture'))
     $('#key-capture').onkeydown = (e) => {
@@ -4632,7 +4850,7 @@ function updateCapturePreview() {
   const confirm = $('#use-sample');
   if (!confirm) return;
   confirm.disabled = !picking.sample;
-  const label = picking.sample ? choiceLabel({ ...picking.sample, trigger: picking.trigger }) : '';
+  const label = picking.sample?.value ?? '';
   const preview = $('#capture-preview');
   if (preview.textContent !== label) preview.textContent = label;
 }
@@ -4804,52 +5022,48 @@ function keyLabel(key) {
     }[key] || key
   );
 }
-function hasChoice(op) {
-  if (op.trigger === 'note') return op.sourceNoteId === null || !!op.sourceNoteId;
-  return isScrollTrigger(op.trigger) || op.trigger === 'key' ? op.value !== '' : !!op.selector;
-}
-function choiceLabel(op) {
-  if (!hasChoice(op)) return '';
-  if (op.trigger === 'note') {
-    const index = selected.notes.findIndex(n => n.id === op.sourceNoteId);
-    const source = op.sourceNoteId === null ? L('Any', '任意') :
-      index < 0 ? L('Missing note', '批注缺失') : noteLabel(selected.notes[index].number ?? index + 1);
-    return source + ' · ' + (op.value === 'expanded' ? L('Expanded', '展开') : L('Collapsed', '收起'));
+function targetLabel(target) {
+  if (target.kind === 'key') return target.key ? keyLabel(target.key) : L('Choose a key','选择按键');
+  if (target.kind === 'note') {
+    if (target.noteId === null) return L('Any other note','任意其他批注');
+    const index = selected.notes.findIndex(n=>n.id === target.noteId);
+    return index < 0 ? L('Choose a note','选择批注') : noteLabel(selected.notes[index].number ?? index+1);
   }
-  if (op.trigger === 'key') return keyLabel(op.value);
-  if (isScrollTrigger(op.trigger))
-    return [op.value + '%', op.label].filter(Boolean).join(' · ');
-  const target = targetNames.get(op.selector);
-  if (pickByClick(op.trigger)) return op.label || target?.label || op.selector;
-  let setting = op.valueLabel || target?.options?.find(([value]) => value === op.value)?.[1];
-  if (!setting && op.value === 'true') setting = L('Checked', '已勾选');
-  if (!setting && op.value === 'false') setting = L('Unchecked', '未勾选');
-  return [
-    op.label || target?.label || L('Selected control', '选定的控件'),
-    setting || op.value || L('Empty text', '空文本')
-  ].join(' · ');
+  if (target.kind === 'page') return L(...SOURCE_LABELS.page);
+  const facts = targetNames.get(target.selector);
+  const control = facts?.control || target.control;
+  const name = facts?.label || target.label || target.selector;
+  return [L(...(CONTROL_LABELS[control] || SOURCE_LABELS.element)),name].filter(Boolean).join(' · ');
 }
 function summaryOf(op) {
-  return (
-    [ruleLabel(op.trigger), choiceLabel(op)].join(' · ') +
-    ' → ' +
-    L(...ACTIONS[op.action])
-  );
-}
-function pickButtonLabel(trigger) {
-  if (isScrollTrigger(trigger)) return L('Choose position', '选择滚动位置');
-  if (trigger === 'key') return L('Press a key', '按下一个键');
-  return isControl(trigger) && !isCheckbox(trigger) ? L('Set on page', '在页面上设置') : L('Pick on page','在页面上选择');
+  const {condition} = op;
+  const value = condition.label ?? condition.value;
+  const unit = CONDITIONS[condition.kind].param === 'percent' ? '%' : '';
+  return [targetLabel(op.target),L(...CONDITIONS[condition.kind].labels) +
+    (value == null ? '' : ' ' + (value === '' ? '“”' : value) + unit),L(...ACTIONS[op.action])].join(' → ');
 }
 function finishCapture() {
   if (!picking?.sample || !draft || live) return;
+  const op = draft.operations[pickIndex];
+  const {sample,mode} = picking;
+  if (mode === 'target') {
+    const {selector,facts} = sample;
+    targetNames.set(selector,facts);
+    op.target = {kind:'element',selector,signature:facts.signature,label:facts.label,control:facts.control};
+    if (!conditionsFor(op.target,facts).includes(op.condition.kind)) op.condition = {kind:'clicked'};
+    if (CONDITIONS[op.condition.kind].param === 'option' && !facts.options.some(o=>o[0] === op.condition.value))
+      op.condition = {kind:op.condition.kind};
+  } else if (mode === 'key') op.target.key = sample.value;
+  else {
+    op.condition.value = sample.value;
+    delete op.condition.label;
+  }
   const index = pickIndex;
-  Object.assign(draft.operations[index], picking.sample);
-  rememberChanges();
   picking = false;
+  rememberChanges();
   renderOverlay();
   configure();
-  $('#note-list [data-operation="' + index + '"] .pick-target')?.focus({ preventScroll: true });
+  $('#note-list [data-operation="'+index+'"] [name=condition]')?.focus({preventScroll:true});
 }
 function renderSidebar() {
   const list = $('#note-list');
@@ -4897,46 +5111,6 @@ function stateSwitch(name, title, value, options) {
     <div class="state-switch" role="radiogroup" aria-labelledby="${name}-label">${choices}</div></div>`;
 }
 const commonKeys = [' ', 'Enter', 'Escape', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Tab'];
-function noteTriggerFields(op, i) {
-  const options = selected.notes.flatMap((note, index) => {
-    if (note.id === draft.id) return [];
-    return [`<option value="${safe(note.id)}" ${note.id === op.sourceNoteId ? 'selected' : ''}>${noteLabel(note.number ?? index + 1)}</option>`];
-  });
-  const any = op.sourceNoteId === null;
-  const hasSource = any || (op.sourceNoteId !== draft.id && selected.notes.some(note => note.id === op.sourceNoteId));
-  return `<div class="if-detail note-source">
-    <select name="source-note" aria-label="${L('Source note','来源批注')}"><option value="" disabled hidden ${hasSource ? '' : 'selected'}>${L('Choose a note','选择批注')}</option>
-      <option value="any" data-any ${any ? 'selected' : ''}>${L('Any other note','任意其他批注')}</option>${options.join('')}</select>
-    <select name="source-state-${i}" aria-label="${L('When','触发时机')}">
-      <option value="expanded" ${op.value === 'expanded' ? 'selected' : ''}>${L('Expanded','展开')}</option>
-      <option value="collapsed" ${op.value === 'collapsed' ? 'selected' : ''}>${L('Collapsed','收起')}</option></select></div>`;
-}
-const operationHints = {
-  click: ['Click the page item you picked, such as a link, image, or chart.', '点击选定的页面项目，例如链接、图片或图表。'],
-  button: ['Activate the chosen button with the mouse or keyboard.', '用鼠标或键盘按下选定的按钮。'],
-  'slider-ge': ['The slider value reaches or exceeds the saved value.', '滑块值大于或等于设定值时成立。'],
-  'slider-lt': ['The slider value falls below the saved value.', '滑块值小于设定值时成立。'],
-  checked: ['The chosen checkbox is checked. Use this for an on/off setting.', '选定的复选框已勾选。适用于可独立打开或关闭的设置。'],
-  unchecked: ['The chosen checkbox is unchecked.', '选定的复选框未勾选时成立。'],
-  text: ['The text in the field exactly matches the saved text.', '输入框中的文字与记录的文字完全一致时成立。'],
-  option: ['A dropdown or radio group has the specific option you picked.', '下拉列表或一组单选按钮选中了你指定的选项。'],
-  appears: ['The page shows the chosen element, including when it is first created.', '选定的元素显示时成立，包括新创建并显示的元素。'],
-  disappears: ['The chosen element is hidden or removed from the page.', '选定的元素被隐藏或从页面移除时成立。'],
-  scroll: ['Scroll progress in the chosen page or panel is at or above the saved percentage.', '页面或选定面板的滚动进度大于或等于设定百分比时成立。'],
-  'scroll-below': ['Scroll progress in the chosen page or panel is below the saved percentage.', '页面或选定面板的滚动进度小于设定百分比时成立。'],
-  key: ['Press the key you chose for this note.', '按下为这条批注选定的按键。'],
-  note: ['Another note expands or collapses to the state you chose.', '另一条批注变为选定的展开或收起状态。'],
-  input: ['The control matches the value saved by an earlier version of PresenTwin.', '控件的值与早期版本保存的设定值一致时成立。'],
-  expand: ['Open the note when the condition matches.', '条件满足时展开批注。'],
-  collapse: ['Close the note when the condition matches.', '条件满足时收起批注。'],
-  alter: ['Toggle the note each time the condition is triggered.', '每次触发时，展开已收起的批注，或收起已展开的批注。'],
-  follow: ['Keep the note open while the condition is true and close it when it becomes false.', '条件成立时展开批注，条件失效时自动收起。']
-};
-function operationOption(value, label, selected) {
-  const hint = safe(L(...operationHints[value]));
-  return `<option value="${value}" aria-description="${hint}" ${CSS.supports('appearance', 'base-select') ? '' : `title="${hint}"`} ${value === selected ? 'selected' : ''}>${safe(label)}</option>`;
-}
-
 function bindOperationHelp() {
   const list = $('#note-list');
   const tip = $('#operation-tip');
@@ -4959,6 +5133,7 @@ function bindOperationHelp() {
     if (!anchor) { hide(); return; }
     const choice = anchor.selectedOptions?.[0] || anchor;
     tip.textContent = choice.getAttribute('aria-description');
+    if (!tip.textContent) { hide(); return; }
     tip.showPopover();
     positionTip();
   }
@@ -4972,30 +5147,86 @@ function bindOperationHelp() {
     list.addEventListener(event, hide, true);
   list.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 }
-function operationFields(op, i) {
-  const kinds = op.trigger === 'input' ? [...Object.keys(RULES),'input'] : Object.keys(RULES);
-  const triggers = kinds.map(k => operationOption(k, ruleLabel(k), op.trigger)).join('');
-  const actions = Object.entries(ACTIONS).map(([k, labels]) => operationOption(k, L(...labels), op.action)).join('');
-  const choice = safe(choiceLabel(op));
-  let detail = '';
-  if (op.trigger === 'note') detail = noteTriggerFields(op, i);
-  else if (isVisibility(op.trigger)) {
-    detail = `<input class="if-detail" name="visibility-selector" aria-label="${L('CSS selector','CSS 选择器')}" placeholder="${L('Or enter a CSS selector','或输入 CSS 选择器')}" value="${safe(op.selector)}">`;
-  } else {
-    const common = op.trigger === 'key' ? `<select name="common-key" aria-label="${L('Or choose a key','或选择按键')}"><option value="" disabled ${!commonKeys.includes(op.value) ? 'selected' : ''}>${L('Or choose a key','或选择按键')}</option>${commonKeys.map(k=>`<option value="${k}" ${op.value === k ? 'selected' : ''}>${keyLabel(k)}</option>`).join('')}</select>` : '';
-    if (choice || common) detail = `<div class="if-detail"><span class="chosen-target" title="${choice}">${choice}</span>${common}</div>`;
+function selectOption(value,label,selected,hint='') {
+  return '<option value="'+safe(value)+'"'+(value === selected ? ' selected' : '')+
+    (hint ? ' aria-description="'+safe(hint)+'"'+(CSS.supports('appearance','base-select') ? '' : ' title="'+safe(hint)+'"') : '')+'>'+safe(label)+'</option>';
+}
+const observationHints = {
+  click:['Activate the picked element. With Expand while true, hold and release it.', '点击选定元素。配合“条件成立时展开”时，按住展开，松开收起。'],
+  hover:['The pointer is over the element or one of its children.', '指针位于元素或其子元素上。'],
+  visibility:['Tracks whether the page displays this element, even offscreen.', '监听元素是否显示，包括屏幕范围外的元素。'],
+  scroll:['Compare the vertical scroll percentage within the chosen page or panel.', '比较整页或选定面板内的纵向滚动百分比。'],
+  number:['Compare the slider value with the threshold you enter or capture.', '将滑块值与输入或采集的阈值比较。'],
+  checked:['Use the on or off state of the chosen checkbox or switch.', '读取选定复选框或开关的状态。'],
+  selection:['Watch the selected state of one option in the chosen list or radio group.', '监听列表或单选组中某个选项的选中状态。'],
+  text:['Match the exact text, including spaces.', '精确匹配文字，包括空格。'],
+  key:['Use the recorded key. With Expand while true, release it to close the note.', '监听指定按键。配合“条件成立时展开”时，松开按键会收起批注。'],
+  note:['Follow the chosen presenter note, or any other note.', '监听指定批注或任意其他批注。'],
+  legacy:['Match the value recorded by the older version.', '匹配旧版本记录的控件值。']
+};
+const actionHints = {
+  expand:['Open this note.','展开此批注。'],collapse:['Close this note.','收起此批注。'],
+  alter:['Toggle the note each time the condition is triggered.','每次触发时切换批注状态。'],
+  follow:['Open while the condition is true, then close.','条件成立时展开，失效时收起。']
+};
+function sourceFields(target) {
+  if (target.kind === 'page') return '';
+  if (target.kind === 'note') {
+    const choices = selected.notes.filter(n=>n.id !== draft.id);
+    return '<select name="source-note" aria-label="'+L('Source note','来源批注')+'"><option disabled value=""'+
+      (target.noteId !== null && !choices.some(n=>n.id === target.noteId) ? ' selected' : '')+'>'+L('Choose a note','选择批注')+'</option>'+
+      '<option data-any value="any"'+(target.noteId === null ? ' selected' : '')+'>'+L('Any other note','任意其他批注')+'</option>'+
+      choices.map(n=>selectOption(n.id,noteLabel(n.number ?? selected.notes.indexOf(n)+1),target.noteId)).join('')+'</select>';
   }
+  if (target.kind === 'key') return '<select name="common-key" aria-label="'+L('Choose a key','选择按键')+'"><option value="">'+L('Choose a key','选择按键')+'</option>'+
+    [...new Set([...commonKeys,...(target.key ? [target.key] : [])])].map(key=>selectOption(key,keyLabel(key),target.key)).join('')+
+    '</select><button type="button" class="btn" data-capture="key">'+L('Record key','录入按键')+'</button>';
+  const picked = !!target.selector;
+  return '<button type="button" class="btn pick-target" data-capture="target">'+(picked ?
+    L('Change target','更改对象') : L('Pick on page','在页面上选择'))+'</button>'+
+    (picked ? '<span class="chosen-target" title="'+safe(target.selector)+'">'+safe(targetLabel(target))+'</span>' : '');
+}
+function parameterFields(op, facts) {
+  const {condition,target} = op, param = CONDITIONS[condition.kind].param;
+  if (!param) return '';
+  const value = condition.value ?? '';
+  if (param === 'option') {
+    const options = facts?.options || [];
+    const prompt = '<option disabled'+(condition.value == null ? ' selected' : '')+'>'+L('Choose an option','选择选项')+'</option>';
+    const missing = condition.value != null && !options.some(o=>o[0] === value) ?
+      selectOption(value,condition.label ?? value,value) : '';
+    return '<select name="operand" aria-label="'+L('Option','选项')+'">'+prompt+missing+options.map(([v,label,disabled])=>
+      '<option value="'+safe(v)+'"'+(v === condition.value ? ' selected' : '')+(disabled ? ' disabled' : '')+'>'+safe(label)+'</option>').join('')+'</select>';
+  }
+  const numeric = param === 'number' || param === 'percent';
+  const label = param === 'percent' ? L('Percentage','百分比') : numeric ? L('Threshold','阈值') : L('Text','文字');
+  const limits = param === 'percent' ? ' min="0" max="100"' : param === 'number' && facts ?
+    ' min="'+safe(facts.min)+'" max="'+safe(facts.max)+'"' : '';
+  return '<label>'+label+' <input name="operand" type="'+(numeric ? 'number' : 'text')+'"'+
+    (numeric ? ' step="any"'+limits : '')+' value="'+safe(value)+'"></label>'+
+    '<button type="button" class="btn" data-capture="value"'+(target.kind === 'element' && !target.selector ? ' disabled' : '')+'>'+
+    L('Capture value','采集数值')+'</button>';
+}
+function operationFields(op,i) {
+  const {target,condition,action} = op;
+  const facts = targetNames.get(target.selector);
+  const kinds = conditionsFor(target,facts);
+  const field = (name,title,options) => '<label>'+title+' <select class="operation-select" name="'+name+'">'+options+'</select></label>';
+  const sources = Object.entries(SOURCE_LABELS).map(([k,labels])=>selectOption(k,L(...labels),target.kind)).join('');
+  const conditions = [...new Set([...kinds,condition.kind])].map(k=>selectOption(k,L(...CONDITIONS[k].labels),condition.kind,L(...observationHints[CONDITIONS[k].read]))).join('');
+  const actions = Object.entries(ACTIONS).map(([k,labels])=>selectOption(k,L(...labels),action,L(...actionHints[k]))).join('');
+  const selector = target.kind === 'element' ? '<details class="selector-entry"><summary>'+L('Use CSS selector','使用 CSS 选择器')+
+    '</summary><input name="selector" aria-label="'+L('CSS selector','CSS 选择器')+'" value="'+safe(target.selector)+'"></details>' : '';
   return `<fieldset class="operation" data-operation="${i}" aria-labelledby="operation-title-${i}">
     <div class="operation-head"><b id="operation-title-${i}">${L('Operation ','操作 ')}${i+1}</b>
-    <button type="button" class="remove-op" title="${L('Remove operation','移除操作')}" aria-label="${L('Remove operation ','移除操作 ')}${i+1}">${icon('close',13)}</button></div>
-    <div class="if-line"><label for="condition-${i}">${L('If','条件')}</label>
-      <select class="operation-select" aria-description="${safe(L(...operationHints[op.trigger]))}" id="condition-${i}" name="trigger">${triggers}</select>
-      ${op.trigger === 'note' ? '' : `<button type="button" class="btn pick-target">${pickButtonLabel(op.trigger)}</button>`}</div>
-    ${detail}
-    <p class="operation-problem" hidden>${op.trigger === 'note'
-      ? L('Choose another source note or remove this operation.', '请选择其他来源批注或移除此操作。')
-      : L('Check the selected target or value.', '请检查所选目标或数值。')}</p>
-    <label class="do-line">${L('Do', '执行')}<select class="operation-select" aria-description="${safe(L(...operationHints[op.action]))}" name="action-${i}">${actions}</select></label></fieldset>`;
+      <button type="button" class="remove-op" aria-label="${L('Remove operation ','移除操作 ')}${i+1}">${icon('close',13)}</button>
+    </div>
+    <div class="operation-row">${field('source',L('Target','触发对象'),sources)}${sourceFields(target)}</div>
+    ${selector}
+    <div class="operation-row">${field('condition',L('Condition','触发条件'),conditions)}${parameterFields(op,facts)}</div>
+    <div class="operation-row">${field('action',L('Action','执行动作'),actions)}</div>
+    <p class="operation-problem" hidden>${L('Check the target and condition.','请检查触发对象和条件。')}</p>
+  </fieldset>`;
 }
 function noteForm(n) {
   return `<form class="note-form"><div class="form-body">
@@ -5027,47 +5258,39 @@ function bindNoteForm(form) {
       return;
     }
     if (group) {
-      const op = draft.operations[Number(group.dataset.operation)];
-      if (field.name === 'trigger' && op.trigger !== field.value) {
-        picking = false;
-        if ((isScrollTrigger(op.trigger) && isScrollTrigger(field.value)) ||
-            (isSlider(op.trigger) && isSlider(field.value)) || (isVisibility(op.trigger) && isVisibility(field.value)) ||
-            (isCheckbox(op.trigger) && isCheckbox(field.value))) {
-          op.trigger = field.value;
-          if (isCheckbox(op.trigger)) op.value = String(op.trigger === 'checked');
-        } else {
-          draft.operations[Number(group.dataset.operation)] = {
-            trigger: field.value,
-            action: op.action,
-            ...(field.value === 'note' ? { sourceNoteId: '', value: 'expanded' } : { selector: '', value: '' })
-          };
+      const i = Number(group.dataset.operation), op = draft.operations[i];
+      picking = false;
+      switch (field.name) {
+        case 'source':
+          Object.assign(op,blankOperation(field.value),{action:op.action});
+          break;
+        case 'condition': {
+          const old = op.condition, kind = field.value;
+          op.condition = CONDITIONS[old.kind].param === CONDITIONS[kind].param ? {...old,kind} : {kind};
+          break;
         }
-        rememberChanges();
+        case 'operand':
+          if (!field.validity.valid) { field.reportValidity(); return; }
+          if (field.type === 'number' && field.value === '') delete op.condition.value;
+          else op.condition.value = field.value;
+          if (field.selectedOptions) op.condition.label = field.selectedOptions[0].textContent;
+          else delete op.condition.label;
+          break;
+        case 'common-key': op.target.key = field.value; break;
+        case 'source-note': op.target.noteId = field.selectedOptions[0].hasAttribute('data-any') ? null : field.value; break;
+        case 'selector':
+          op.target = {kind:'element',selector:field.value.trim()};
+          break;
+        case 'action': op.action = field.value; break;
+        default: return;
+      }
+      rememberChanges();
+      if (field.name === 'source' || field.name === 'condition' || field.name === 'selector') {
         renderOverlay();
-        configure();
-        document.getElementById(field.id)?.focus({preventScroll:true});
-        return;
-      }
-      if (field.name === 'common-key' && field.value) {
-        picking = false;
-        op.value = field.value;
-        rememberChanges();
-        renderOverlay();
-        configure();
-        return;
-      }
-      if (field.name === 'source-note')
-        op.sourceNoteId = field.selectedOptions[0].hasAttribute('data-any') ? null : field.value;
-      else if (field.name.startsWith('source-state-')) op.value = field.value;
-      else if (field.name.startsWith('action-')) {
-        op.action = field.value;
-        field.setAttribute('aria-description', L(...operationHints[op.action]));
-      }
-      else if (field.name === 'visibility-selector') {
-        op.selector = field.value.trim();
-        delete op.signature;
-        delete op.label;
-      }
+        $('#note-list [data-operation="'+i+'"] [name="'+field.name+'"]')?.focus({preventScroll:true});
+      } else markInvalidNotes();
+      configure();
+      return;
     } else if (field.name === 'text') {
       draft.text = field.value;
       const preview = $('[data-bubble="' + CSS.escape(noteId) + '"] .note-text');
@@ -5079,33 +5302,33 @@ function bindNoteForm(form) {
       if (draft.initiallyExpanded) editExpanded.add(noteId);
       else editExpanded.delete(noteId);
     }
-    rememberChanges(group ? 'operations' : field.name === 'text' ? 'text' : 'initiallyExpanded');
-    if (group) { configure(); markInvalidNotes(); }
+    rememberChanges(field.name === 'text' ? 'text' : 'initiallyExpanded');
   }
   form.oninput = e => { if (e.target.name === 'text') update(e); };
   form.onchange = e => { if (e.target.name !== 'text') update(e); };
   form.onsubmit = e => e.preventDefault();
-  form.querySelectorAll('.operation').forEach((group, i) => {
-    group.querySelector('.remove-op').onclick = () => {
+  form.onclick = event => {
+    const button = event.target.closest('.remove-op,[data-capture]');
+    if (!button) return;
+    const index = Number(button.closest('[data-operation]').dataset.operation);
+    if (button.matches('.remove-op')) {
       picking = false;
-      draft.operations.splice(i, 1);
+      draft.operations.splice(index,1);
       rememberChanges();
       configure();
       renderOverlay();
-    };
-    const pick = group.querySelector('.pick-target');
-    if (pick)
-      pick.onclick = () => {
-        picking = { trigger: draft.operations[i].trigger, token: newId(), sample: null };
-        pickIndex = i;
-        renderOverlay();
-        configure();
-        if (picking.trigger === 'key') $('#key-capture').focus();
-        else $('#stage').focus({ preventScroll: true });
-      };
-  });
+      return;
+    }
+    const op = draft.operations[index], mode = button.dataset.capture;
+    picking = {mode,token:newId(),selector:op.target.selector || '',read:CONDITIONS[op.condition.kind].read};
+    pickIndex = index;
+    renderOverlay();
+    configure();
+    if (mode === 'key') $('#key-capture').focus();
+    else $('#stage').focus({preventScroll:true});
+  };
   $('#add-operation').onclick = () => {
-    draft.operations.push({ trigger: 'click', action: 'expand', selector: '', value: '' });
+    draft.operations.push(blankOperation());
     rememberChanges();
     renderSidebar();
     configure();
@@ -5197,37 +5420,25 @@ function brokenReference(selector, signature) {
   return !target || !!(signature && target.signature !== signature);
 }
 function brokenOperation(op, ownerId) {
-  if (op.trigger === 'note')
-    return !!op.sourceNoteId && (op.sourceNoteId === ownerId || !selected.notes.some(n => n.id === op.sourceNoteId));
-  if (op.trigger === 'key' || !hasChoice(op)) return false;
-  if (isVisibility(op.trigger)) {
-    // A valid selector can deliberately refer to content that has not been created yet.
-    try { document.createDocumentFragment().querySelector(op.selector); return false; }
+  const {target,condition} = op, spec = CONDITIONS[condition.kind];
+  if (target.kind === 'note') return !!target.noteId && (target.noteId === ownerId || !selected.notes.some(n=>n.id === target.noteId));
+  if (target.kind === 'key' || !hasChoice(op)) return false;
+  if (spec.read === 'visibility') {
+    try { document.createDocumentFragment().querySelector(target.selector); return false; }
     catch { return true; }
   }
-  if (brokenReference(op.selector, op.signature)) return true;
-  const target = targetNames.get(op.selector);
-  if (!target) return false;
-  if (isScrollTrigger(op.trigger)) return !target.scrollable;
-  if (target.disabled) return true;
-  if (op.trigger === 'button')
-    return !(target.tag === 'button' || target.role === 'button' ||
-      (target.tag === 'input' && ['button','submit','reset','image'].includes(target.type)));
-  if (!isControl(op.trigger)) return false;
-  if (target.readOnly) return true;
-  const kind = inputKind(target.tag, target.type, op.value);
-  if (isSlider(op.trigger) || (op.trigger === 'input' && kind === 'slider-ge')) {
-    const threshold = Number(op.value);
-    return target.type !== 'range' || !op.value.trim() || !Number.isFinite(threshold) ||
-      threshold < Number(target.min || 0) || threshold > Number(target.max || 100);
-  }
-  if (isCheckbox(op.trigger)) return target.type !== 'checkbox';
-  if (op.trigger !== 'input' && op.trigger !== kind) return true;
-  if (target.type === 'radio') return target.radioValue !== op.value;
-  if (target.tag === 'select')
-    return !target.options.some(([value, , disabled]) => value === op.value && !disabled);
-  return !['input', 'textarea'].includes(target.tag) ||
-    ['button', 'hidden', 'file', 'password', 'submit', 'reset', 'image'].includes(target.type);
+  const selector = target.selector || '';
+  if (brokenReference(selector,target.signature)) return true;
+  const facts = targetNames.get(selector);
+  if (!facts) return false;
+  if (condition.kind === 'legacy-input') return false;
+  if (!conditionsFor(target,facts).includes(condition.kind)) return true;
+  if (spec.read === 'hover') return false;
+  if (facts.disabled || spec.read === 'scroll' && !facts.scrollable) return true;
+  if (facts.readOnly && ['checked','number','text','selection'].includes(spec.read)) return true;
+  if (spec.read === 'number') return Number(condition.value)<Number(facts.min) || Number(condition.value)>Number(facts.max);
+  if (spec.read === 'selection') return !facts.options.some(([v,,off])=>!off && v === condition.value);
+  return false;
 }
 function pageChangeWarning() {
   return L(
@@ -5258,7 +5469,7 @@ function markInvalidNotes() {
       if (sign) {
         sign.hidden = !invalid;
         if (invalid) {
-          const message = note.operations.some((op, i) => op.trigger === 'note' && broken[i])
+          const message = note.operations.some((op, i) => op.target.kind === 'note' && broken[i])
             ? L('An operation needs another source note.', '一项操作需要重新选择来源批注。')
             : pageChangeWarning();
           sign.setAttribute('aria-label', message);

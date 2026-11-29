@@ -164,6 +164,7 @@ function startLive() {
   audience = popup;
   live = true;
   operationSession = newId();
+  liveOperations = operationIndex(selected.notes);
   conditionHistory.clear();
   drag = null;
   $('#pins').classList.remove('dragging');
@@ -216,54 +217,29 @@ window.addEventListener('pagehide', () => {
 function stageMessage(message) {
   $('#stage')?.contentWindow.postMessage(message, '*');
 }
+let liveOperations;
 function configure(refresh = false) {
   if (!selected || !stageReady) return;
-  const visibleNotes = selected.notes;
-  const references = [
-    ...new Set(
-      visibleNotes
-        .flatMap((n) => [
-          pinAnchor(n),
-          ...n.operations
-            .filter((op) => isScrollTrigger(op.trigger) || op.selector)
-            .map((op) => op.selector)
-        ])
-        .filter((ref) => typeof ref === 'string')
-    )
-  ];
-  const notes = visibleNotes.map((n) => ({
-    id: n.id,
-    selector: n.anchorSelector || '',
-    position: n.position
-  }));
-  const targets = [
-    ...new Set(selected.notes.flatMap((n) => n.operations.map((op) => op.selector).filter(Boolean)))
-  ];
-  const keys = [
-    ...new Set(
-      selected.notes.flatMap((n) =>
-        n.operations.filter((op) => op.trigger === 'key' && hasChoice(op)).map((op) => op.value)
-      )
-    )
-  ];
-  const capture = picking
-    ? { token: picking.token, trigger: isScrollTrigger(picking.trigger) ? 'scroll' : picking.trigger }
-    : false;
-  const observations = new Map();
-  for (const note of visibleNotes) for (const op of note.operations) {
-    if (!hasChoice(op)) continue;
-    const kind = isScrollTrigger(op.trigger) ? 'scroll' : isVisibility(op.trigger) ? 'visibility' :
-      isControl(op.trigger) ? 'input' : null;
-    if (kind) observations.set(kind + ':' + op.selector, {kind, selector:op.selector});
+  const index = live ? liveOperations : operationIndex(selected.notes);
+  const references = new Set();
+  const notes = selected.notes.map(n=>{
+    if (pinAnchor(n)) references.add(pinAnchor(n));
+    for (const {target} of n.operations) {
+      if (target.kind === 'page' || target.selector) references.add(target.selector || '');
+    }
+    return {id:n.id,selector:n.anchorSelector || '',position:n.position};
+  });
+  const targets = [], watched = [];
+  for (const [kind,sources] of index.byChannel) {
+    if (kind === 'key' || kind === 'note') continue;
+    const list = ['click','hover','press'].includes(kind) ? targets : watched;
+    for (const selector of sources.keys()) list.push({kind,selector});
   }
-  stageMessage({pt:'config', notes, targets, references, keys, picking:capture, live, refresh,
-    session:operationSession, watched:[...observations.values()]});
+  stageMessage({pt:'config',notes,references:[...references],targets,watched,
+    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,session:operationSession});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
-}
-function ruleLabel(type) {
-  return type === 'input' ? L('Saved control value', '已存控件值') : L(...RULES[type]);
 }
 window.addEventListener('message', (e) => {
   if (!selected) return;
@@ -293,44 +269,45 @@ window.addEventListener('message', (e) => {
   if (msg.type === 'placement-needed' && locating && locating.token === msg.token)
     beginPlace(locating.note, locating.kind, locating.mode);
   if (msg.type === 'target-names' && Array.isArray(msg.names)) {
+    const previous = targetNames;
     targetNames = new Map(msg.names);
-    // Files predating picker signatures need the real control to identify their condition.
-    let changed = false;
-    for (const note of selected.notes) note.operations.forEach((op,i) => {
-      if (op.trigger !== 'input') return;
-      const el = targetNames.get(op.selector);
-      if (!el) return;
-      const kind = inputKind(el.tag, el.type, op.value);
-      if (kind === 'input') return;
-      op.trigger = kind;
-      if (draft?.id === note.id && draft.operations[i]?.trigger === 'input') draft.operations[i].trigger = kind;
-      changed = true;
+    let redraw = false;
+    for (const note of selected.notes) note.operations.forEach((op,i)=>{
+      const facts = targetNames.get(op.target.selector);
+      if (!facts) return;
+      if (!live && op.condition.kind === 'legacy-input') {
+        const kind = {slider:'value-ge',choice:'selected',radio:'selected',text:'equals',
+          checkbox:op.condition.value === 'false' ? 'unchecked' : 'checked'}[facts.control];
+        if (kind) {
+          op.condition = CONDITIONS[kind].param ? {...op.condition,kind} : {kind};
+          op.target.control = facts.control;
+          if (draft?.id === note.id) draft.operations[i] = structuredClone(op);
+        }
+      }
+      if (draft?.id === note.id && previous.get(op.target.selector) !== undefined &&
+          JSON.stringify(previous.get(op.target.selector)) === JSON.stringify(facts)) return;
+      if (draft?.id === note.id) redraw = true;
     });
-    if (changed && !live) renderSidebar();
+    if (redraw && !live && !picking) renderSidebar();
     markInvalidNotes();
     for (const row of document.querySelectorAll('#note-list [data-entry]')) {
-      const note = selected.notes.find((n) => n.id === row.dataset.entry);
-      row.querySelectorAll('[data-summary]').forEach((el) => {
+      const note = selected.notes.find(n=>n.id === row.dataset.entry);
+      row.querySelectorAll('[data-summary]').forEach(el=>{
         el.textContent = summaryOf(note.operations[Number(el.dataset.summary)]);
-      });
-      row.querySelectorAll('[data-operation] .chosen-target').forEach((el) => {
-        el.title = el.textContent = choiceLabel(
-          draft.operations[Number(el.closest('[data-operation]').dataset.operation)]
-        );
       });
     }
   }
   if (msg.type === 'sample' && picking && picking.token === msg.token && draft && !live) {
-    picking.sample = {
-      signature: String(msg.signature || ''),
-      selector: String(msg.selector || ''),
-      value: String(msg.value ?? ''),
-      label: String(msg.label || ''),
-      valueLabel: String(msg.valueLabel || '')
-    };
-    if (pickByClick(picking.trigger)) finishCapture();
-    else updateCapturePreview();
+    if (picking.mode === 'target' && msg.facts && typeof msg.selector === 'string') {
+      picking.sample = {selector:msg.selector,facts:msg.facts};
+      finishCapture();
+    } else if (picking.mode === 'value') {
+      picking.sample = msg.value == null ? null : {value:String(msg.value)};
+      updateCapturePreview();
+    }
   }
+  if (msg.type === 'missing-panel' && picking?.token === msg.token)
+    tell(L('Click inside a scrollable panel. For the whole page, choose Page scroll.', '请点击可滚动面板内部。要监听整页，请选择“页面滚动”。'));
   if (msg.type === 'link')
     tell(
       L(
@@ -358,36 +335,36 @@ function applyOperations(event) {
   if (event.type === 'note') transition(event.sourceNoteId, event.value);
   else events.push(event);
   for (const cause of events) {
-    for (const note of selected.notes) {
+    const results = new Map();
+    for (const {note,op} of subscribers(liveOperations,cause)) {
       if (cause.type === 'note' && note.id === cause.sourceNoteId) continue;
-      let open;
-      for (const candidate of note.operations) {
-        if (!hasChoice(candidate)) continue;
-        let truth = conditionResult(candidate, cause);
-        if (cause.type === 'start' && candidate.action === 'follow') {
-          if (['click','button','key'].includes(candidate.trigger)) truth = false;
-          if (candidate.trigger === 'note') truth = true; // Evaluate all source notes below.
-        }
-        if (truth == null) continue;
-        if (candidate.trigger === 'note' && candidate.action === 'follow') {
-          truth = selected.notes.some(source => source.id !== note.id &&
-            (candidate.sourceNoteId === null || candidate.sourceNoteId === source.id) &&
-            expanded.has(source.id) === (candidate.value === 'expanded'));
-        }
-        if (brokenOperation(candidate, note.id) && !(candidate.action === 'follow' && truth === false)) continue;
-        const wasTrue = conditionHistory.get(candidate);
-        conditionHistory.set(candidate, truth);
-        if (candidate.action !== 'follow' && (!truth || cause.initial)) continue;
-        if (candidate.action === 'alter' && wasTrue &&
-            !['click','button','note'].includes(candidate.trigger)) continue;
-        open = candidate.action === 'follow' ? truth : candidate.action === 'alter' ? !expanded.has(note.id) : candidate.action === 'expand';
+      const read = CONDITIONS[op.condition.kind].read;
+      let truth = cause.type === 'start' ? false : conditionResult(op,cause);
+      if (read === 'note' && op.action === 'follow') {
+        const source = op.target.noteId, wantOpen = op.condition.kind === 'expanded';
+        truth = source === null ? selected.notes.some(n=>n.id !== note.id && expanded.has(n.id) === wantOpen) :
+          expanded.has(source) === wantOpen;
       }
-      if (open !== undefined) transition(note.id, open ? 'expanded' : 'collapsed');
+      if (brokenOperation(op,note.id)) {
+        if (op.action !== 'follow') continue;
+        truth = false;
+      }
+      const wasTrue = conditionHistory.get(op);
+      conditionHistory.set(op,truth);
+      if (op.action !== 'follow' && (!truth || cause.initial)) continue;
+      if (op.action === 'alter' && wasTrue && !['click','note'].includes(read)) continue;
+      const open = op.action === 'follow' ? truth : op.action === 'alter' ? !expanded.has(note.id) : op.action === 'expand';
+      results.set(note.id,open);
     }
+    for (const [id,open] of results) transition(id,open ? 'expanded' : 'collapsed');
   }
   if (visited.expanded.size || visited.collapsed.size) renderOverlay();
 }
 
+// The parent also sees the iframe boundary when the pointer moves onto a pin or toolbar.
+window.addEventListener('pointerout', event => {
+  if (live && event.target === $('#stage')) stageMessage({pt:'leave-hover'});
+},true);
 // A press may begin inside the scaled page and end in its margins or on a note.
 for (const type of ['pointerup','pointercancel']) window.addEventListener(type, e => {
   if (live) stageMessage({pt:'release-pointer', id:e.pointerId});
