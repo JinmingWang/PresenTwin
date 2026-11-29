@@ -5,6 +5,10 @@
     "description": "Explore six interactive scenes, from wave interference in the classroom to a chair in the design studio.",
     "source": "examples/showcase.html",
     "annotationPath": "annotations/showcase.json",
+    "presentationSize": {
+      "width": 1948,
+      "height": 870
+    },
     "updated": 1795874429656
   },
   {

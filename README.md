@@ -38,7 +38,7 @@ PresenTwin does not generate pages with AI; use your preferred tools to create t
 
 | Presenter window | Audience window |
 | --- | --- |
-| ![Presenter window showing two waves cancelling each other.](assets/readme/presenter.en.png) | ![Audience window showing the same waves and their flat sum.](assets/readme/audience.en.png) |
+| ![Presenter window with notes 8 and 9 open beside the dial and the two cancelling waves.](assets/readme/presenter.en.png) | ![Audience window showing the same waves and their flat sum.](assets/readme/audience.en.png) |
 
 The [English showcase](examples/showcase.html) and [Chinese showcase](examples/showcase-zh.html) each contain six interactive scenes. Combine waves, compare two samples with the same mean, adjust a lamp, change a project schedule, explore a walking route, and take a chair apart. Fresh installations include an empty annotation file for each showcase.
 

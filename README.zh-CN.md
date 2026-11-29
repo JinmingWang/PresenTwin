@@ -38,7 +38,7 @@ PresenTwin 本身不提供 AI 网页生成功能；你可以使用自己喜欢�
 
 | 演讲者窗口 | 观众窗口 |
 | --- | --- |
-| ![演讲者窗口展示两股波相互抵消。](assets/readme/presenter.zh-CN.png) | ![观众窗口同步显示两股波和变平的合成波。](assets/readme/audience.zh-CN.png) |
+| ![演讲者窗口中，两股波相互抵消，波形图和调节旋钮旁展开了第 8、9 条批注。](assets/readme/presenter.zh-CN.png) | ![观众窗口同步显示两股波和变平的合成波。](assets/readme/audience.zh-CN.png) |
 
 [中文示例](examples/showcase-zh.html)和[英文示例](examples/showcase.html)各有六个互动场景。可以叠加波形、比较平均数相同的两组数据、调节台灯、修改项目排期、探索步行路线，还可以拆解一把椅子。首次安装时，两个示例均使用空白批注文件。
 
