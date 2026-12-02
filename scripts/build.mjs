@@ -20,6 +20,7 @@ const modules = [
   'project-details',
   'guide',
   'media',
+  'animations',
   'bridge',
   'library',
   'editor',

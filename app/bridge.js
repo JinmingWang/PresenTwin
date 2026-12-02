@@ -1,5 +1,5 @@
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia, folderBase) {
+function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
   if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
@@ -10,6 +10,10 @@ function presenterBridge(pageUrl, createMedia, folderBase) {
     lastFrame = '',
     lastPins = '';
   const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, ...fields }, '*');
+  const motion = createAnimations(() => {
+    clearTimeout(timer);
+    snapshot();
+  });
   function find(selector) {
     try {
       return selector ? document.querySelector(selector) : null;
@@ -136,9 +140,15 @@ function presenterBridge(pageUrl, createMedia, folderBase) {
     const copy = document.documentElement.cloneNode(true);
     const originals = document.documentElement.querySelectorAll('*');
     const clones = copy.querySelectorAll('*');
+    const {tracks, targets: animatedTargets} = motion.capture();
+    const markMotion = (el, clone) => {
+      if (animatedTargets.has(el)) clone.setAttribute('data-presentwin-motion', animatedTargets.get(el));
+    };
+    markMotion(document.documentElement, copy);
     const scrolls = [];
     originals.forEach((el, i) => {
       const clone = clones[i];
+      markMotion(el, clone);
       if (el !== document.scrollingElement && (el.scrollTop || el.scrollLeft)) {
         clone.setAttribute('data-presentwin-scroll', String(i));
         scrolls.push(['[data-presentwin-scroll="' + i + '"]', el.scrollLeft, el.scrollTop]);
@@ -189,6 +199,7 @@ function presenterBridge(pageUrl, createMedia, folderBase) {
     const frame = {
       mediaGeneration,
       html: copy.outerHTML,
+      tracks,
       x: scrollX,
       y: scrollY,
       scrolls,
@@ -591,6 +602,7 @@ function presenterBridge(pageUrl, createMedia, folderBase) {
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    motion.live(live);
     if (mediaGeneration !== e.data.mediaGeneration) {
       mediaGeneration = e.data.mediaGeneration;
       media?.close();
@@ -648,7 +660,8 @@ function presenterBridge(pageUrl, createMedia, folderBase) {
   else initialize();
 }
 
-function audienceBridge(createMedia) {
+function audienceBridge(createMedia, createAnimations) {
+  const syncAnimations = createAnimations();
   let media, channelGeneration, frameGeneration;
   // Patch changed nodes so form controls, images and CSS animations survive ordinary updates.
   function patch(current, next) {
@@ -692,6 +705,8 @@ function audienceBridge(createMedia) {
       if (!nextScrolls.has(selector)) document.querySelector(selector)?.scrollTo(0, 0);
     }
     patch(document.documentElement, dom.documentElement);
+    if (frameGeneration !== frame.mediaGeneration) syncAnimations([]);
+    syncAnimations(frame.tracks || []);
     frameGeneration = frame.mediaGeneration;
     if (channelGeneration === frameGeneration) media?.sync();
     const focus = document.querySelector('[data-presentwin-focus]');
@@ -726,6 +741,7 @@ function stageDocument(html, pageUrl, folderBase) {
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
     ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
+    ',' + presenterAnimations.toString() +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
@@ -783,7 +799,7 @@ function audienceDocument() {
     nonce +
     '">(' +
     audienceBridge.toString() +
-    ')(' + audienceMedia.toString() + ')<\/script>';
+    ')(' + audienceMedia.toString() + ',' + audienceAnimations.toString() + ')<\/script>';
   return (
     '<!doctype html><html lang="' +
     language +
