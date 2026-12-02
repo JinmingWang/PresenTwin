@@ -18,6 +18,7 @@ const modules = [
   'presentation-size',
   'project-details',
   'guide',
+  'media',
   'bridge',
   'library',
   'editor',

@@ -96,7 +96,7 @@ PresenTwin reads the current source each time you open a project. If a file move
 
 Standalone pages using HTML, CSS, JavaScript, and SVG are a good fit. Folder import includes local assets referenced by HTML or CSS; bundle module dependencies and runtime requests first. Public URLs require a connection and cross-origin read permission (CORS); requests do not include login credentials.
 
-The presenter page runs in an isolated frame. PresenTwin copies visible document content and control values to the audience view, removes active content from the copy, and scales it to the display. Some content, including embedded sites, page storage, shadow DOM, audio, and protected media, needs presentation-specific integration. Readable canvas and video frames are sampled, and CSS animation playback can vary between displays. See **Field guide → Page compatibility** in the app for details.
+The presenter page runs in an isolated frame. PresenTwin copies visible document content and control values to the audience view, removes active content from the copy, and scales it to the display. Some content, including embedded sites, page storage, shadow DOM, audio, and protected media, needs presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Playback depends on the device and display. Browsers without the required capture APIs use periodic snapshots. CSS animation timing can vary between displays. See **Field guide → Page compatibility** in the app for details.
 
 ## Build from source
 

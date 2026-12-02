@@ -14,6 +14,7 @@ function initialNoteState(notes) {
   return new Set(notes.filter(visibleInitially).map(note => note.id));
 }
 let operationSession = '';
+let mediaGeneration = '';
 const conditionHistory = new Map();
 let pickIndex = -1,
   pinViewport = null;
@@ -193,6 +194,7 @@ function endLive() {
   if (!live) return;
   live = false;
   operationSession = '';
+  mediaGeneration = '';
   conditionHistory.clear();
   presenterKeys.clear();
   const popup = audience;
@@ -236,7 +238,7 @@ function configure(refresh = false) {
     for (const selector of sources.keys()) list.push({kind,selector});
   }
   stageMessage({pt:'config',notes,references:[...references],targets,watched,
-    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,session:operationSession});
+    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,mediaGeneration,session:operationSession});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
@@ -244,6 +246,7 @@ function noteLabel(index) {
 window.addEventListener('message', (e) => {
   if (!selected) return;
   if (audience && e.source === audience && e.data?.pt === 'audience-ready') {
+    mediaGeneration = newId();
     audience.postMessage({ pt: 'audience-language', language }, '*');
     if (lastFrame) audience.postMessage({ pt: 'audience-frame', frame: lastFrame }, '*');
     configure(true);
@@ -251,6 +254,12 @@ window.addEventListener('message', (e) => {
   }
   if (e.source !== $('#stage')?.contentWindow || e.data?.pt !== 'stage') return;
   const msg = e.data;
+  if (msg.type === 'media-port' && e.ports[0]) {
+    if (live && audience && !audience.closed && msg.generation === mediaGeneration)
+      audience.postMessage({pt:'media-port', generation:mediaGeneration}, '*', [e.ports[0]]);
+    else e.ports[0].close();
+    return;
+  }
   if (msg.type === 'ready') {
     stageReady = true;
     configure(true);

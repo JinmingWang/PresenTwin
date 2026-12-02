@@ -3034,8 +3034,8 @@ function guideContent() {
     [
       L('Page compatibility', '页面兼容性'),
       L(
-        '<p>Use a single HTML document with CSS, JavaScript, or SVG. Folder import embeds local assets referenced by the markup or CSS, including classic scripts, stylesheets, images, and fonts. Bundle module dependencies, runtime requests, and responsive image sources into the page before import. Remote assets require a connection and permission from their server.</p><p>Imported pages run in an isolated frame with in-document navigation. Embedded sites, storage inside the imported page, shadow DOM, audio, and protected media need a presentation-specific integration. Readable canvas and video frames are sampled. CSS animation playback can vary between displays.</p>',
-        '<p>演示应使用单个 HTML 文档，可包含 CSS、JavaScript 或 SVG。导入文件夹时，应用会嵌入 HTML 或 CSS 直接引用的本地资源，包括普通脚本、样式表、图片和字体。请在导入前将模块依赖、运行时请求的资源和响应式图片资源打包到页面中。使用远程资源需要网络连接和资源服务器的许可。</p><p>导入的页面在隔离的框架中运行，支持文档内导航。嵌入式网站、导入页面内部的浏览器存储、影子 DOM、音频和受保护媒体需要单独适配。应用通过采样同步可读取的画布和视频画面。CSS 动画在两块屏幕上的播放进度可能有所差异。</p>'
+        '<p>Use a single HTML document with CSS, JavaScript, or SVG. Folder import embeds local assets referenced by the markup or CSS, including classic scripts, stylesheets, images, and fonts. Bundle module dependencies, runtime requests, and responsive image sources into the page before import. Remote assets require a connection and permission from their server.</p><p>Imported pages run in an isolated frame with in-document navigation. Embedded sites, storage inside the imported page, shadow DOM, audio, and protected media need a presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Browsers without the required capture APIs use periodic snapshots. CSS animation playback can vary between displays.</p>',
+        '<p>演示应使用单个 HTML 文档，可包含 CSS、JavaScript 或 SVG。导入文件夹时，应用会嵌入 HTML 或 CSS 直接引用的本地资源，包括普通脚本、样式表、图片和字体。请在导入前将模块依赖、运行时请求的资源和响应式图片资源打包到页面中。使用远程资源需要网络连接和资源服务器的许可。</p><p>导入的页面在隔离的框架中运行，支持文档内导航。嵌入式网站、导入页面内部的浏览器存储、影子 DOM、音频和受保护媒体需要单独适配。对于可读取的画布动画和视频，应用会将新画面直接发送到观众窗口。如果浏览器缺少所需的捕获功能，应用会定时发送快照。CSS 动画在两块屏幕上的播放进度可能有所差异。</p>'
       )
     ]
   ];
@@ -3047,8 +3047,212 @@ function guideContent() {
     .join('');
 }
 
-// These two functions run in opaque-origin frames. Only their parent window is a peer.
-function presenterBridge(pageUrl) {
+// This channel carries only readable pixels between the two isolated page frames.
+function presenterMedia(port) {
+  const ids = new WeakMap();
+  const sources = new Map();
+  const active = new Map();
+  const failed = new WeakMap();
+  let serial = 0;
+
+  function stop(id) {
+    const state = active.get(id);
+    if (!state) return;
+    active.delete(id);
+    state.track?.stop();
+    state.reader?.cancel().catch(() => {});
+    if (state.callback) state.element.cancelVideoFrameCallback(state.callback);
+  }
+
+  function watch(id) {
+    const element = sources.get(id);
+    if (!element || active.has(id)) return;
+    const state = {element, pending:false};
+    active.set(id, state);
+
+    function fallback() {
+      if (active.get(id) !== state) return;
+      failed.set(element, element.srcObject || element.currentSrc || '');
+      stop(id);
+    }
+    state.fallback = fallback;
+    async function sendPixels(source) {
+      if (state.pending || active.get(id) !== state) return;
+      state.pending = true;
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(source);
+        if (active.get(id) === state) port.postMessage({id, bitmap}, [bitmap]);
+      } catch {
+        fallback();
+      } finally {
+        bitmap?.close();
+      }
+    }
+
+    state.sendPixels = sendPixels;
+    if (element instanceof HTMLVideoElement) {
+      const onFrame = () => {
+        state.callback = element.requestVideoFrameCallback(onFrame);
+        if (state.pending) state.missed = true;
+        else sendPixels(element);
+      };
+      state.callback = element.requestVideoFrameCallback(onFrame);
+      sendPixels(element); // Also paint a video that was already paused.
+      return;
+    }
+    async function readCanvas() {
+      try {
+        // Captures after drawing and before WebGL discards its drawing buffer.
+        state.track = element.captureStream().getVideoTracks()[0];
+        state.reader = new MediaStreamTrackProcessor({track:state.track, maxBufferSize:1}).readable.getReader();
+        while (active.get(id) === state) {
+          const {value, done} = await state.reader.read();
+          if (done) break;
+          // Retain the most recent frame while the audience paints the previous one.
+          state.latest?.close();
+          state.latest = value;
+          flushCanvas(state);
+        }
+      } catch {
+        // Capture can end if the canvas becomes unreadable.
+      } finally {
+        state.latest?.close();
+        state.latest = null;
+        fallback();
+      }
+    }
+    sendPixels(element); // A canvas painted before subscription may stay still.
+    readCanvas();
+  }
+
+  function flushCanvas(state) {
+    if (!state.latest || state.pending) return;
+    const frame = state.latest;
+    state.latest = null;
+    state.sendPixels(frame).finally(() => frame.close());
+  }
+
+  port.onmessage = ({data}) => {
+    const {id, type} = data;
+    if (type === 'watch') watch(id);
+    if (type === 'stop') stop(id);
+    const state = active.get(id);
+    if (type === 'fallback') state?.fallback();
+    if (type === 'painted' && state) {
+      state.pending = false;
+      if (state.missed) {
+        state.missed = false;
+        // A paused or ended video may have no further frame callbacks.
+        state.sendPixels(state.element);
+      } else flushCanvas(state);
+    }
+  };
+  return {
+    mark(element, clone) {
+      if (failed.get(element) === (element.srcObject || element.currentSrc || '') || typeof createImageBitmap !== 'function') return false;
+      if (element instanceof HTMLVideoElement) {
+        if (!element.videoWidth || !element.requestVideoFrameCallback) return false;
+        // Only the presenter's player should load and play the original source.
+        clone.removeAttribute('src');
+        clone.querySelectorAll('source').forEach(source => source.remove());
+        clone.removeAttribute('autoplay');
+      } else if (!element.width || !element.height || !element.captureStream ||
+                 typeof MediaStreamTrackProcessor !== 'function') return false;
+      if (!ids.has(element)) ids.set(element, ++serial);
+      const id = ids.get(element);
+      sources.set(id, element);
+      clone.setAttribute('data-presentwin-media', id);
+      return true;
+    },
+    prune() {
+      for (const [id, element] of sources) {
+        if (!element.isConnected) {
+          stop(id);
+          sources.delete(id);
+        }
+      }
+    },
+    close() {
+      for (const id of active.keys()) stop(id);
+      port.close();
+    }
+  };
+}
+
+function audienceMedia(port) {
+  let targets = new Map();
+  function release(target) {
+    if (target.stream) {
+      target.stream.getTracks().forEach(track => track.stop());
+      target.element.srcObject = null;
+    } else if (target.context) {
+      target.context.transferFromImageBitmap(null);
+    }
+  }
+  port.onmessage = ({data:{id, bitmap}}) => {
+    let response = 'painted';
+    try {
+      const target = targets.get(id);
+      if (!target || !target.element.isConnected) return;
+      const el = target.element;
+      if (el instanceof HTMLVideoElement && !target.stream) {
+        // Keep the video element, its natural aspect ratio, and the page's video CSS.
+        target.canvas = document.createElement('canvas');
+        target.canvas.width = bitmap.width;
+        target.canvas.height = bitmap.height;
+        target.stream = target.canvas.captureStream();
+        el.muted = true;
+        el.srcObject = target.stream;
+        el.play().catch(() => {
+          if (targets.get(id) === target) port.postMessage({type:'fallback', id});
+        });
+      }
+      const canvas = target.canvas || el;
+      if (target.canvas && (canvas.width !== bitmap.width || canvas.height !== bitmap.height)) {
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+      }
+      target.context ??= canvas.getContext('bitmaprenderer');
+      target.context.transferFromImageBitmap(bitmap);
+    } catch {
+      response = 'fallback';
+    } finally {
+      bitmap.close();
+      port.postMessage({type:response, id});
+    }
+  };
+  return {
+    sync() {
+      const next = new Map();
+      for (const element of document.querySelectorAll('canvas[data-presentwin-media],video[data-presentwin-media]')) {
+        const id = Number(element.getAttribute('data-presentwin-media'));
+        const target = targets.get(id);
+        const size = element instanceof HTMLCanvasElement ? element.width + 'x' + element.height : '';
+        next.set(id, target?.element === element && target.size === size ? target : {element, size});
+      }
+      for (const [id, target] of targets) {
+        if (next.get(id) !== target) {
+          port.postMessage({type:'stop', id});
+          release(target);
+        }
+      }
+      for (const [id, target] of next) {
+        if (targets.get(id) !== target) port.postMessage({type:'watch', id});
+      }
+      targets = next;
+    },
+    close() {
+      targets.forEach(release);
+      targets.clear();
+      port.close();
+    }
+  };
+}
+
+// Page and control messages come from the parent. Media uses a dedicated port.
+function presenterBridge(pageUrl, createMedia) {
+  let media, mediaGeneration;
   let notes = [],
     targets = [],
     picking = false,
@@ -3198,6 +3402,7 @@ function presenterBridge(pageUrl) {
       } else if (el instanceof HTMLTextAreaElement) clone.textContent = el.value;
       else if (el instanceof HTMLOptionElement) clone.toggleAttribute('selected', el.selected);
       else if (el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement) {
+        if (media?.mark(el, clone)) return;
         try {
           let canvas = el;
           if (el instanceof HTMLVideoElement) {
@@ -3215,6 +3420,7 @@ function presenterBridge(pageUrl) {
         }
       }
     });
+    media?.prune();
     // Strip active content before transporting the visible document.
     copy
       .querySelectorAll(
@@ -3232,6 +3438,7 @@ function presenterBridge(pageUrl) {
       }
     }
     const frame = {
+      mediaGeneration,
       html: copy.outerHTML,
       x: scrollX,
       y: scrollY,
@@ -3633,6 +3840,16 @@ function presenterBridge(pageUrl) {
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    if (mediaGeneration !== e.data.mediaGeneration) {
+      mediaGeneration = e.data.mediaGeneration;
+      media?.close();
+      media = null;
+      if (live && mediaGeneration) {
+        const channel = new MessageChannel();
+        media = createMedia(channel.port1);
+        parent.postMessage({pt:'stage', type:'media-port', generation:mediaGeneration}, '*', [channel.port2]);
+      }
+    }
     references = e.data.references;
     referencesDirty = !starting;
     sampleDirty = !starting;
@@ -3669,7 +3886,7 @@ function presenterBridge(pageUrl) {
     });
     send('ready');
     schedule();
-    // Canvas drawing, programmatic input values and moving anchors need no DOM mutation.
+    // Fallback pixel snapshots, programmatic inputs and moving note anchors still need polling.
     setInterval(() => {
       sampleDirty = true;
       if (live || notes.length) schedule();
@@ -3680,7 +3897,8 @@ function presenterBridge(pageUrl) {
   else initialize();
 }
 
-function audienceBridge() {
+function audienceBridge(createMedia) {
+  let media, channelGeneration, frameGeneration;
   // Patch changed nodes so form controls, images and CSS animations survive ordinary updates.
   function patch(current, next) {
     if (!current.isEqualNode(next)) {
@@ -3707,7 +3925,15 @@ function audienceBridge() {
   }
   let scrolled = [];
   addEventListener('message', (e) => {
-    if (e.source !== parent || e.data?.pt !== 'paint') return;
+    if (e.source !== parent) return;
+    if (e.data?.pt === 'media-port' && e.ports[0]) {
+      media?.close();
+      media = createMedia(e.ports[0]);
+      channelGeneration = e.data.generation;
+      if (channelGeneration === frameGeneration) media.sync();
+      return;
+    }
+    if (e.data?.pt !== 'paint') return;
     const frame = e.data.frame;
     const dom = new DOMParser().parseFromString(frame.html, 'text/html');
     const nextScrolls = new Set(frame.scrolls.map(([selector]) => selector));
@@ -3715,6 +3941,8 @@ function audienceBridge() {
       if (!nextScrolls.has(selector)) document.querySelector(selector)?.scrollTo(0, 0);
     }
     patch(document.documentElement, dom.documentElement);
+    frameGeneration = frame.mediaGeneration;
+    if (channelGeneration === frameGeneration) media?.sync();
     const focus = document.querySelector('[data-presentwin-focus]');
     if (focus && focus !== document.activeElement) focus.focus?.({ preventScroll: true });
     else if (!focus && document.activeElement !== document.body) document.activeElement?.blur?.();
@@ -3746,6 +3974,7 @@ function stageDocument(html, pageUrl) {
     presenterBridge.toString() +
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
+    ',' + presenterMedia.toString() +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
@@ -3768,9 +3997,15 @@ function audienceShell() {
   addEventListener('message', (e) => {
     if (e.source === view.contentWindow && e.data?.pt === 'mirror-ready') {
       ready = true;
+      opener?.postMessage({ pt: 'audience-ready' }, '*');
       paint();
     }
     if (e.source !== opener) return;
+    if (e.data?.pt === 'media-port' && e.ports[0]) {
+      if (ready) view.contentWindow.postMessage(e.data, '*', [e.ports[0]]);
+      else e.ports[0].close();
+      return;
+    }
     if (e.data?.pt === 'audience-language') {
       const zh = e.data.language === 'zh-CN';
       document.documentElement.lang = zh ? 'zh-CN' : 'en';
@@ -3787,7 +4022,6 @@ function audienceShell() {
   });
   addEventListener('resize', paint);
   addEventListener('pagehide', () => opener?.postMessage({ pt: 'audience-left' }, '*'));
-  opener?.postMessage({ pt: 'audience-ready' }, '*');
 }
 function audienceDocument() {
   const nonce = newId();
@@ -3798,7 +4032,7 @@ function audienceDocument() {
     nonce +
     '">(' +
     audienceBridge.toString() +
-    ')()<\/script>';
+    ')(' + audienceMedia.toString() + ')<\/script>';
   return (
     '<!doctype html><html lang="' +
     language +
@@ -4047,6 +4281,7 @@ function initialNoteState(notes) {
   return new Set(notes.filter(visibleInitially).map(note => note.id));
 }
 let operationSession = '';
+let mediaGeneration = '';
 const conditionHistory = new Map();
 let pickIndex = -1,
   pinViewport = null;
@@ -4226,6 +4461,7 @@ function endLive() {
   if (!live) return;
   live = false;
   operationSession = '';
+  mediaGeneration = '';
   conditionHistory.clear();
   presenterKeys.clear();
   const popup = audience;
@@ -4269,7 +4505,7 @@ function configure(refresh = false) {
     for (const selector of sources.keys()) list.push({kind,selector});
   }
   stageMessage({pt:'config',notes,references:[...references],targets,watched,
-    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,session:operationSession});
+    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,mediaGeneration,session:operationSession});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
@@ -4277,6 +4513,7 @@ function noteLabel(index) {
 window.addEventListener('message', (e) => {
   if (!selected) return;
   if (audience && e.source === audience && e.data?.pt === 'audience-ready') {
+    mediaGeneration = newId();
     audience.postMessage({ pt: 'audience-language', language }, '*');
     if (lastFrame) audience.postMessage({ pt: 'audience-frame', frame: lastFrame }, '*');
     configure(true);
@@ -4284,6 +4521,12 @@ window.addEventListener('message', (e) => {
   }
   if (e.source !== $('#stage')?.contentWindow || e.data?.pt !== 'stage') return;
   const msg = e.data;
+  if (msg.type === 'media-port' && e.ports[0]) {
+    if (live && audience && !audience.closed && msg.generation === mediaGeneration)
+      audience.postMessage({pt:'media-port', generation:mediaGeneration}, '*', [e.ports[0]]);
+    else e.ports[0].close();
+    return;
+  }
   if (msg.type === 'ready') {
     stageReady = true;
     configure(true);

@@ -1,5 +1,6 @@
-// These two functions run in opaque-origin frames. Only their parent window is a peer.
-function presenterBridge(pageUrl) {
+// Page and control messages come from the parent. Media uses a dedicated port.
+function presenterBridge(pageUrl, createMedia) {
+  let media, mediaGeneration;
   let notes = [],
     targets = [],
     picking = false,
@@ -149,6 +150,7 @@ function presenterBridge(pageUrl) {
       } else if (el instanceof HTMLTextAreaElement) clone.textContent = el.value;
       else if (el instanceof HTMLOptionElement) clone.toggleAttribute('selected', el.selected);
       else if (el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement) {
+        if (media?.mark(el, clone)) return;
         try {
           let canvas = el;
           if (el instanceof HTMLVideoElement) {
@@ -166,6 +168,7 @@ function presenterBridge(pageUrl) {
         }
       }
     });
+    media?.prune();
     // Strip active content before transporting the visible document.
     copy
       .querySelectorAll(
@@ -183,6 +186,7 @@ function presenterBridge(pageUrl) {
       }
     }
     const frame = {
+      mediaGeneration,
       html: copy.outerHTML,
       x: scrollX,
       y: scrollY,
@@ -584,6 +588,16 @@ function presenterBridge(pageUrl) {
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    if (mediaGeneration !== e.data.mediaGeneration) {
+      mediaGeneration = e.data.mediaGeneration;
+      media?.close();
+      media = null;
+      if (live && mediaGeneration) {
+        const channel = new MessageChannel();
+        media = createMedia(channel.port1);
+        parent.postMessage({pt:'stage', type:'media-port', generation:mediaGeneration}, '*', [channel.port2]);
+      }
+    }
     references = e.data.references;
     referencesDirty = !starting;
     sampleDirty = !starting;
@@ -620,7 +634,7 @@ function presenterBridge(pageUrl) {
     });
     send('ready');
     schedule();
-    // Canvas drawing, programmatic input values and moving anchors need no DOM mutation.
+    // Fallback pixel snapshots, programmatic inputs and moving note anchors still need polling.
     setInterval(() => {
       sampleDirty = true;
       if (live || notes.length) schedule();
@@ -631,7 +645,8 @@ function presenterBridge(pageUrl) {
   else initialize();
 }
 
-function audienceBridge() {
+function audienceBridge(createMedia) {
+  let media, channelGeneration, frameGeneration;
   // Patch changed nodes so form controls, images and CSS animations survive ordinary updates.
   function patch(current, next) {
     if (!current.isEqualNode(next)) {
@@ -658,7 +673,15 @@ function audienceBridge() {
   }
   let scrolled = [];
   addEventListener('message', (e) => {
-    if (e.source !== parent || e.data?.pt !== 'paint') return;
+    if (e.source !== parent) return;
+    if (e.data?.pt === 'media-port' && e.ports[0]) {
+      media?.close();
+      media = createMedia(e.ports[0]);
+      channelGeneration = e.data.generation;
+      if (channelGeneration === frameGeneration) media.sync();
+      return;
+    }
+    if (e.data?.pt !== 'paint') return;
     const frame = e.data.frame;
     const dom = new DOMParser().parseFromString(frame.html, 'text/html');
     const nextScrolls = new Set(frame.scrolls.map(([selector]) => selector));
@@ -666,6 +689,8 @@ function audienceBridge() {
       if (!nextScrolls.has(selector)) document.querySelector(selector)?.scrollTo(0, 0);
     }
     patch(document.documentElement, dom.documentElement);
+    frameGeneration = frame.mediaGeneration;
+    if (channelGeneration === frameGeneration) media?.sync();
     const focus = document.querySelector('[data-presentwin-focus]');
     if (focus && focus !== document.activeElement) focus.focus?.({ preventScroll: true });
     else if (!focus && document.activeElement !== document.body) document.activeElement?.blur?.();
@@ -697,6 +722,7 @@ function stageDocument(html, pageUrl) {
     presenterBridge.toString() +
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
+    ',' + presenterMedia.toString() +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
@@ -719,9 +745,15 @@ function audienceShell() {
   addEventListener('message', (e) => {
     if (e.source === view.contentWindow && e.data?.pt === 'mirror-ready') {
       ready = true;
+      opener?.postMessage({ pt: 'audience-ready' }, '*');
       paint();
     }
     if (e.source !== opener) return;
+    if (e.data?.pt === 'media-port' && e.ports[0]) {
+      if (ready) view.contentWindow.postMessage(e.data, '*', [e.ports[0]]);
+      else e.ports[0].close();
+      return;
+    }
     if (e.data?.pt === 'audience-language') {
       const zh = e.data.language === 'zh-CN';
       document.documentElement.lang = zh ? 'zh-CN' : 'en';
@@ -738,7 +770,6 @@ function audienceShell() {
   });
   addEventListener('resize', paint);
   addEventListener('pagehide', () => opener?.postMessage({ pt: 'audience-left' }, '*'));
-  opener?.postMessage({ pt: 'audience-ready' }, '*');
 }
 function audienceDocument() {
   const nonce = newId();
@@ -749,7 +780,7 @@ function audienceDocument() {
     nonce +
     '">(' +
     audienceBridge.toString() +
-    ')()<\/script>';
+    ')(' + audienceMedia.toString() + ')<\/script>';
   return (
     '<!doctype html><html lang="' +
     language +
