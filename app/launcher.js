@@ -1,9 +1,9 @@
 // The local launcher adds this credential only to the page it serves on loopback.
 const launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
-async function localRequest(action, path, data) {
+async function localRequest(action, path, data, sourceKey) {
   const response = await fetch('/' + action, {method:'POST', mode:'same-origin',
     headers:{'Content-Type':'application/json','X-PresenTwin-Key':launcherKey},
-    body:JSON.stringify({path, data})});
+    body:JSON.stringify({path, data, key:sourceKey})});
   if (!response.ok) {
     const message = (await response.text()) || response.statusText;
     if (response.status === 404) throw new DOMException(path + ': ' + message, 'NotFoundError');
@@ -13,30 +13,38 @@ async function localRequest(action, path, data) {
 }
 
 class LocalEntry {
-  constructor(path = '', kind = 'directory') {
+  constructor(path = '', kind = 'directory', source = null) {
+    this.source = source;
     this.path = path;
-    this.name = path.split('/').pop();
+    this.name = path ? path.split('/').pop() : source?.name;
     this.kind = kind;
   }
   child(name, kind) {
-    return new LocalEntry(this.path ? this.path + '/' + name : name, kind);
+    return new LocalEntry(this.path ? this.path + '/' + name : name, kind, this.source);
   }
   getFileHandle(name) { return this.child(name, 'file'); }
   getDirectoryHandle(name) { return this.child(name, 'directory'); }
-  resolve(entry) { return entry instanceof LocalEntry ? entry.path.split('/').filter(Boolean) : null; }
+  resolve(entry) { return entry instanceof LocalEntry && !entry.source ? entry.path.split('/').filter(Boolean) : null; }
   async getFile() {
-    const response = await localRequest('read', this.path);
+    const response = await localRequest(this.source ? 'source/read' : 'read', this.path, undefined, this.source?.key);
     return new File([await response.blob()], this.name, {
       type:response.headers.get('Content-Type'), lastModified:Number(response.headers.get('X-Modified'))});
   }
   async *values() {
-    const response = await localRequest('list', this.path);
+    const response = await localRequest(this.source ? 'source/list' : 'list', this.path, undefined, this.source?.key);
     for (const entry of await response.json()) yield this.child(entry.name, entry.kind);
   }
 }
 
-// Resolve in-app picks as portable relative paths. Native picks outside the app
-// still use the browser's existing external-source handle workflow.
+async function pickExternalEntry(kind) {
+  const response = await fetch('/source/pick', {method:'POST', mode:'same-origin',
+    headers:{'Content-Type':'application/json', 'X-PresenTwin-Key':launcherKey},
+    body:JSON.stringify({kind:kind === 'file' ? 'file' : 'folder'})});
+  if (response.status === 204) throw new DOMException('Cancelled', 'AbortError');
+  if (!response.ok) throw Error(await response.text());
+  const picked = await response.json();
+  return picked.workspacePath !== undefined ? new LocalEntry(picked.workspacePath, kind) : new LocalEntry('', kind, picked);
+}
 async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
   if (!launcherKey) return nativePicker();
   const picker = document.createElement('dialog');
@@ -87,11 +95,12 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
     });
     $('[data-cancel]',picker).onclick = () => picker.close();
     let external;
-    if (allowExternal && window.showDirectoryPicker && window.showOpenFilePicker) {
+    const systemPicker = document.querySelector('meta[name="presentwin-source-picker"]');
+    if (allowExternal && (systemPicker || (window.showDirectoryPicker && window.showOpenFilePicker))) {
       const button = document.createElement('button');
       button.className = 'btn';
       button.textContent = L('Browse outside app folder…','浏览应用文件夹外的来源…');
-      button.onclick = () => { external = nativePicker(); picker.close(); };
+      button.onclick = () => { external = systemPicker ? pickExternalEntry(kind) : nativePicker(); picker.close(); };
       $('.picker-footer',picker).prepend(button);
     }
     const closed = new Promise(resolve => picker.addEventListener('close',resolve,{once:true}));

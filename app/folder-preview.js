@@ -16,7 +16,7 @@ async function openFolderPreview(readFile, entry) {
       if (file) {
         const mime = file.type || 'application/octet-stream';
         if (htmlName(job.path)) {
-          body = new Blob([stageDocument(await file.text(), null, base)], {type:'text/html;charset=utf-8'});
+          body = new Blob([stageDocument(await file.text(), null, base, job.path)], {type:'text/html;charset=utf-8'});
         } else if (/\.m?js$/i.test(job.path)) {
           body = file.slice(0, file.size, 'text/javascript');
         } else if (/\.css$/i.test(job.path)) {
@@ -49,5 +49,5 @@ async function openFolderPreview(readFile, entry) {
   }
   window.addEventListener('pagehide', close);
   listen();
-  return {url:base + entry.split('/').map(encodeURIComponent).join('/'), close};
+  return {base, url:base + entry.split('/').map(encodeURIComponent).join('/'), close};
 }

@@ -76,7 +76,7 @@ function applyNoteChange(project, id, patch) {
     project.notes[i] = { ...base, ...patch };
   } else if (patch.id) {
     project.notes.push({ ...patch });
-    orderNotes(project.notes);
+    project.notes = orderProjectNotes(project.notes);
   }
 }
 function pendingPatch(entry) {
@@ -178,9 +178,14 @@ function targetLabel(target) {
   const name = facts?.label || target.label || target.selector;
   return [L(...(CONTROL_LABELS[control] || SOURCE_LABELS.element)),name].filter(Boolean).join(' · ');
 }
+function appearanceLabel(value) {
+  return L('Text ', '文字色 ') + value.color + L(' · Background ', ' · 背景色 ') + value.background +
+    L(' · Weight ', ' · 字重 ') + value.weight + L(' · Center ', ' · 中心 ') + value.x+'%, '+value.y+'%'+
+    L(' · Size ', ' · 尺寸 ') + value.width+'% × '+value.height+'%';
+}
 function summaryOf(op) {
   const {condition} = op;
-  const value = condition.label ?? condition.value;
+  const value = condition.kind === 'appearance' && condition.value ? appearanceLabel(condition.value) : condition.label ?? condition.value;
   const unit = CONDITIONS[condition.kind].param === 'percent' ? '%' : '';
   return [targetLabel(op.target),L(...CONDITIONS[condition.kind].labels) +
     (value == null ? '' : ' ' + (value === '' ? '“”' : value) + unit),L(...ACTIONS[op.action])].join(' → ');
@@ -193,6 +198,7 @@ function finishCapture() {
     const {selector,facts} = sample;
     targetNames.set(selector,facts);
     op.target = {kind:'element',selector,signature:facts.signature,label:facts.label,control:facts.control};
+    if (op.condition.kind === 'appearance') delete op.condition.value;
     if (!conditionsFor(op.target,facts).includes(op.condition.kind)) op.condition = {kind:'clicked'};
     if (CONDITIONS[op.condition.kind].param === 'option' && !facts.options.some(o=>o[0] === op.condition.value))
       op.condition = {kind:op.condition.kind};
@@ -295,6 +301,7 @@ function selectOption(value,label,selected,hint='') {
     (hint ? ' aria-description="'+safe(hint)+'"'+(CSS.supports('appearance','base-select') ? '' : ' title="'+safe(hint)+'"') : '')+'>'+safe(label)+'</option>';
 }
 const observationHints = {
+  appearance:['Record the element’s text color, background, weight, position and size together.', '一次记录元素的文字色、背景色、字重、位置和尺寸。'],
   click:['Activate the picked element. With Expand while true, hold and release it.', '点击选定元素。配合“条件成立时展开”时，按住展开，松开收起。'],
   hover:['The pointer is over the element or one of its children.', '指针位于元素或其子元素上。'],
   visibility:['Tracks whether the page displays this element, even offscreen.', '监听元素是否显示，包括屏幕范围外的元素。'],
@@ -333,6 +340,10 @@ function parameterFields(op, facts) {
   const {condition,target} = op, param = CONDITIONS[condition.kind].param;
   if (!param) return '';
   const value = condition.value ?? '';
+  if (param === 'appearance')
+    return '<button type="button" class="btn" data-capture="appearance"'+(target.selector ? '' : ' disabled')+'>'+
+      L('Record current state','记录当前状态')+'</button>' +
+      (condition.value ? '<small>'+safe(appearanceLabel(condition.value))+'</small>' : '');
   if (param === 'option') {
     const options = facts?.options || [];
     const prompt = '<option disabled'+(condition.value == null ? ' selected' : '')+'>'+L('Choose an option','选择选项')+'</option>';
@@ -465,6 +476,10 @@ function bindNoteForm(form) {
     const op = draft.operations[index], mode = button.dataset.capture;
     picking = {mode,token:newId(),selector:op.target.selector || '',read:CONDITIONS[op.condition.kind].read};
     pickIndex = index;
+    if (mode === 'appearance') {
+      stageMessage({pt:'record-state', token:picking.token, selector:picking.selector});
+      return;
+    }
     renderOverlay();
     configure();
     if (mode === 'key') $('#key-capture').focus();
@@ -503,7 +518,8 @@ async function rearrangeNotes() {
   try {
     await finishNoteWrites();
     const compact = notes => notes.map((note, i) => ({...note, number: i + 1}));
-    project.notes = await updateStoredNotes(project, compact);
+    project.notes = await updatePageNotes(project, compact);
+    if (selected !== project) return;
     if (draft) {
       const current = project.notes.find(note => note.id === activeNote);
       draft = current ? structuredClone(current) : null;
@@ -543,7 +559,8 @@ function changeNoteNumber(id) {
     try {
       await finishNoteWrites();
       const edit = notes => renumberNote(notes, id, destination);
-      project.notes = await updateStoredNotes(project, edit);
+      project.notes = await updatePageNotes(project, edit);
+      if (selected !== project) return;
       draft = structuredClone(project.notes.find(note => note.id === id));
       renderOverlay();
       configure(true);

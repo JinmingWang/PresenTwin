@@ -20,7 +20,18 @@
       "signature": "[\"body\",null,null,\"\"]"
     },
     "initiallyExpanded": true,
-    "operations": []
+    "operations": [
+      {
+        "target": {
+          "kind": "element",
+          "selector": ""
+        },
+        "condition": {
+          "kind": "clicked"
+        },
+        "action": "expand"
+      }
+    ]
   },
   {
     "id": "6484aa9b17a39ec3e2333f477910020c",

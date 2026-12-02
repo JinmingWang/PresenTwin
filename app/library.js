@@ -141,8 +141,8 @@ function renderCards() {
 function card(p) {
   const title = safe(p.title);
   const noteCount = p.noteError ? L('Check annotation path', '请检查批注路径') : L(
-    `${p.notes.length} ${p.notes.length === 1 ? 'note' : 'notes'}`,
-    `${p.notes.length} 条批注`
+    `${p.noteCount} ${p.noteCount === 1 ? 'note' : 'notes'}`,
+    `${p.noteCount} 条批注`
   );
   return `<article class="card" data-id="${safe(p.id)}">
     <div class="card-body"><div class="card-title"><h3>${title}</h3><button class="icon-btn ${p.favorite ? 'on' : ''}" data-action="star" aria-label="${L('Star ', '收藏：')}${title}" aria-pressed="${p.favorite}">${icon('star')}</button></div>

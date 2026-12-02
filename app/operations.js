@@ -22,6 +22,7 @@ const CONTROL_LABELS = {
   panel: ['Scrollable panel', '滚动面板']
 };
 const CONDITIONS = {
+  appearance: { read:'appearance', param:'appearance', labels:['Matches recorded state', '与记录的状态一致'] },
   clicked: { read: 'click', labels: ['Clicked', '被点击'] },
   hovered: { read: 'hover', labels: ['Hovered', '指针悬停'] },
   appears: { read: 'visibility', equals: true, labels: ['Appears', '出现'] },
@@ -56,7 +57,7 @@ const CONDITIONS = {
   'legacy-input': { read: 'legacy', param: 'text', labels: ['Saved control value', '已存控件值'] }
 };
 const CAPABILITIES = {
-  element: ['clicked', 'hovered', 'appears', 'disappears'],
+  element: ['clicked', 'hovered', 'appears', 'disappears', 'appearance'],
   slider: ['value-ge', 'value-lt'],
   panel: ['scroll-ge', 'scroll-lt'],
   checkbox: ['checked', 'unchecked'],
@@ -194,6 +195,11 @@ function normalizeOperation(raw, single, invalid) {
   else if (kind === 'key') clean.key = target.key;
   const when = { kind: condition.kind };
   if (spec.param && condition.value != null) {
+    if (spec.param === 'appearance') {
+      if (!validAppearance(condition.value)) throw invalid();
+      when.value = {...condition.value};
+      return {target:clean, condition:when, action};
+    }
     const value = String(condition.value);
     if (
       spec.compare &&
@@ -221,10 +227,19 @@ function observationFor(op) {
   return read === 'click' && op.action === 'follow' ? 'press' : read;
 }
 // The index has already matched the observation channel and source.
+const appearanceGeometry = ['x','y','width','height'];
+const appearanceStyles = ['color','background','weight'];
+function validAppearance(sample) {
+  return sample && appearanceStyles.every(k => typeof sample[k] === 'string' && sample[k].length > 0) &&
+    appearanceGeometry.every(k => Number.isFinite(sample[k]));
+}
 function conditionResult({ condition }, event) {
   const spec = CONDITIONS[condition.kind];
   if (event.absent) return false;
   const observed = event.value;
+  if (spec.read === 'appearance')
+    return validAppearance(observed) && appearanceStyles.every(k => observed[k] === condition.value[k]) &&
+      appearanceGeometry.every(k => Math.abs(observed[k] - condition.value[k]) <= 0.5);
   if (spec.compare)
     return (
       observed != null &&

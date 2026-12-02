@@ -955,6 +955,12 @@ label.field {
 .workspace-connect { max-width: 36rem; margin: 12vh auto; padding: 24px; }
 .workspace-connect p { margin: 14px 0; }
 
+.project-details textarea[name="source"] {
+  field-sizing: content;
+  min-height: 2.5em;
+  overflow-wrap: anywhere;
+}
+
 .language-control select {
   background: var(--panel);
   color: var(--ink);
@@ -1793,6 +1799,7 @@ const CONTROL_LABELS = {
   panel: ['Scrollable panel', '滚动面板']
 };
 const CONDITIONS = {
+  appearance: { read:'appearance', param:'appearance', labels:['Matches recorded state', '与记录的状态一致'] },
   clicked: { read: 'click', labels: ['Clicked', '被点击'] },
   hovered: { read: 'hover', labels: ['Hovered', '指针悬停'] },
   appears: { read: 'visibility', equals: true, labels: ['Appears', '出现'] },
@@ -1827,7 +1834,7 @@ const CONDITIONS = {
   'legacy-input': { read: 'legacy', param: 'text', labels: ['Saved control value', '已存控件值'] }
 };
 const CAPABILITIES = {
-  element: ['clicked', 'hovered', 'appears', 'disappears'],
+  element: ['clicked', 'hovered', 'appears', 'disappears', 'appearance'],
   slider: ['value-ge', 'value-lt'],
   panel: ['scroll-ge', 'scroll-lt'],
   checkbox: ['checked', 'unchecked'],
@@ -1965,6 +1972,11 @@ function normalizeOperation(raw, single, invalid) {
   else if (kind === 'key') clean.key = target.key;
   const when = { kind: condition.kind };
   if (spec.param && condition.value != null) {
+    if (spec.param === 'appearance') {
+      if (!validAppearance(condition.value)) throw invalid();
+      when.value = {...condition.value};
+      return {target:clean, condition:when, action};
+    }
     const value = String(condition.value);
     if (
       spec.compare &&
@@ -1992,10 +2004,19 @@ function observationFor(op) {
   return read === 'click' && op.action === 'follow' ? 'press' : read;
 }
 // The index has already matched the observation channel and source.
+const appearanceGeometry = ['x','y','width','height'];
+const appearanceStyles = ['color','background','weight'];
+function validAppearance(sample) {
+  return sample && appearanceStyles.every(k => typeof sample[k] === 'string' && sample[k].length > 0) &&
+    appearanceGeometry.every(k => Number.isFinite(sample[k]));
+}
 function conditionResult({ condition }, event) {
   const spec = CONDITIONS[condition.kind];
   if (event.absent) return false;
   const observed = event.value;
+  if (spec.read === 'appearance')
+    return validAppearance(observed) && appearanceStyles.every(k => observed[k] === condition.value[k]) &&
+      appearanceGeometry.every(k => Math.abs(observed[k] - condition.value[k]) <= 0.5);
   if (spec.compare)
     return (
       observed != null &&
@@ -2084,6 +2105,15 @@ function orderNotes(notes) {
   }
   return notes.sort((a,b) => a.number - b.number);
 }
+function orderProjectNotes(notes) {
+  const pages = new Map();
+  for (const note of notes) {
+    const key = note.pageKey || '';
+    if (!pages.has(key)) pages.set(key, []);
+    pages.get(key).push(note);
+  }
+  return [...pages.values()].flatMap(orderNotes);
+}
 function renumberNote(notes, id, destination) {
   validNoteNumber(destination);
   const numbered = notes.map((note,i) => ({...note, number:note.number ?? i + 1}));
@@ -2128,6 +2158,7 @@ function normalizeNote(note, id) {
   return {
     id,
     text: note.text,
+    ...(typeof note.pageKey === 'string' && note.pageKey ? {pageKey:note.pageKey} : {}),
     ...(note.number == null ? {} : {number: note.number}),
     ...(note.boxSize ? { boxSize: { width: note.boxSize.width, height: note.boxSize.height } } : {}),
     ...(offset ? { boxOffset: { x: offset.x, y: offset.y, fromRight: offset.fromRight, fromBottom: offset.fromBottom } } : {}),
@@ -2243,7 +2274,7 @@ function projectRecord(data) {
     description: String(data.description || ''),
     file: String(data.file || 'presentation.html'),
     theme: String(data.theme || 'page'),
-    notes: orderNotes(notes),
+    notes: orderProjectNotes(notes),
     favorite: !!data.favorite,
     updated: Date.now()
   };
@@ -2408,10 +2439,10 @@ async function importFolder(readFile, entry) {
 
 // The local launcher adds this credential only to the page it serves on loopback.
 const launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
-async function localRequest(action, path, data) {
+async function localRequest(action, path, data, sourceKey) {
   const response = await fetch('/' + action, {method:'POST', mode:'same-origin',
     headers:{'Content-Type':'application/json','X-PresenTwin-Key':launcherKey},
-    body:JSON.stringify({path, data})});
+    body:JSON.stringify({path, data, key:sourceKey})});
   if (!response.ok) {
     const message = (await response.text()) || response.statusText;
     if (response.status === 404) throw new DOMException(path + ': ' + message, 'NotFoundError');
@@ -2421,30 +2452,38 @@ async function localRequest(action, path, data) {
 }
 
 class LocalEntry {
-  constructor(path = '', kind = 'directory') {
+  constructor(path = '', kind = 'directory', source = null) {
+    this.source = source;
     this.path = path;
-    this.name = path.split('/').pop();
+    this.name = path ? path.split('/').pop() : source?.name;
     this.kind = kind;
   }
   child(name, kind) {
-    return new LocalEntry(this.path ? this.path + '/' + name : name, kind);
+    return new LocalEntry(this.path ? this.path + '/' + name : name, kind, this.source);
   }
   getFileHandle(name) { return this.child(name, 'file'); }
   getDirectoryHandle(name) { return this.child(name, 'directory'); }
-  resolve(entry) { return entry instanceof LocalEntry ? entry.path.split('/').filter(Boolean) : null; }
+  resolve(entry) { return entry instanceof LocalEntry && !entry.source ? entry.path.split('/').filter(Boolean) : null; }
   async getFile() {
-    const response = await localRequest('read', this.path);
+    const response = await localRequest(this.source ? 'source/read' : 'read', this.path, undefined, this.source?.key);
     return new File([await response.blob()], this.name, {
       type:response.headers.get('Content-Type'), lastModified:Number(response.headers.get('X-Modified'))});
   }
   async *values() {
-    const response = await localRequest('list', this.path);
+    const response = await localRequest(this.source ? 'source/list' : 'list', this.path, undefined, this.source?.key);
     for (const entry of await response.json()) yield this.child(entry.name, entry.kind);
   }
 }
 
-// Resolve in-app picks as portable relative paths. Native picks outside the app
-// still use the browser's existing external-source handle workflow.
+async function pickExternalEntry(kind) {
+  const response = await fetch('/source/pick', {method:'POST', mode:'same-origin',
+    headers:{'Content-Type':'application/json', 'X-PresenTwin-Key':launcherKey},
+    body:JSON.stringify({kind:kind === 'file' ? 'file' : 'folder'})});
+  if (response.status === 204) throw new DOMException('Cancelled', 'AbortError');
+  if (!response.ok) throw Error(await response.text());
+  const picked = await response.json();
+  return picked.workspacePath !== undefined ? new LocalEntry(picked.workspacePath, kind) : new LocalEntry('', kind, picked);
+}
 async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
   if (!launcherKey) return nativePicker();
   const picker = document.createElement('dialog');
@@ -2495,11 +2534,12 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
     });
     $('[data-cancel]',picker).onclick = () => picker.close();
     let external;
-    if (allowExternal && window.showDirectoryPicker && window.showOpenFilePicker) {
+    const systemPicker = document.querySelector('meta[name="presentwin-source-picker"]');
+    if (allowExternal && (systemPicker || (window.showDirectoryPicker && window.showOpenFilePicker))) {
       const button = document.createElement('button');
       button.className = 'btn';
       button.textContent = L('Browse outside app folder…','浏览应用文件夹外的来源…');
-      button.onclick = () => { external = nativePicker(); picker.close(); };
+      button.onclick = () => { external = systemPicker ? pickExternalEntry(kind) : nativePicker(); picker.close(); };
       $('.picker-footer',picker).prepend(button);
     }
     const closed = new Promise(resolve => picker.addEventListener('close',resolve,{once:true}));
@@ -2529,7 +2569,7 @@ async function openFolderPreview(readFile, entry) {
       if (file) {
         const mime = file.type || 'application/octet-stream';
         if (htmlName(job.path)) {
-          body = new Blob([stageDocument(await file.text(), null, base)], {type:'text/html;charset=utf-8'});
+          body = new Blob([stageDocument(await file.text(), null, base, job.path)], {type:'text/html;charset=utf-8'});
         } else if (/\.m?js$/i.test(job.path)) {
           body = file.slice(0, file.size, 'text/javascript');
         } else if (/\.css$/i.test(job.path)) {
@@ -2562,7 +2602,7 @@ async function openFolderPreview(readFile, entry) {
   }
   window.addEventListener('pagehide', close);
   listen();
-  return {url:base + entry.split('/').map(encodeURIComponent).join('/'), close};
+  return {base, url:base + entry.split('/').map(encodeURIComponent).join('/'), close};
 }
 
 const htmlName = (name) => /\.html?$/i.test(name);
@@ -2596,11 +2636,28 @@ async function sourceLocation(source, handle) {
     const path = source.kind === 'folder' ? [...parts, source.entry] : parts;
     return {source:path.join('/'), assetRoot:source.kind === 'folder' ? parts.join('/') : undefined, external:null};
   }
-  const key = newId();
-  if (handle) await handleSetting('source:' + key, handle);
-  return {source:source.kind === 'folder' ? source.name + '/' + source.entry : source.name,
-    external:{key, kind:source.kind, entry:source.entry}};
+  const native = handle instanceof LocalEntry && handle.source;
+  const key = native ? native.key : newId();
+  if (!native && handle) await handleSetting('source:' + key, handle);
+  const external = {key, kind:source.kind, entry:source.entry};
+  if (native) external.nativePath = native.path;
+  return {source:source.kind === 'folder' ? source.name + '/' + source.entry : source.name, external};
 }
+// Keep the catalog locator portable. Native selections also carry the full
+// path returned by the OS. Browser handles only expose names under their root.
+function displaySource(project) {
+  const ref = project.external;
+  if (ref?.nativePath) {
+    if (ref.kind === 'file') return ref.nativePath;
+    const sep = /^(?:[a-z]:\\|\\\\)/i.test(ref.nativePath) ? '\\' : '/';
+    const prefix = ref.nativePath.endsWith(sep) ? ref.nativePath : ref.nativePath + sep;
+    return prefix + ref.entry.split('/').join(sep);
+  }
+  if (ref) return project.source;
+  if (/^https?:\/\//i.test(project.source)) return project.source;
+  return './' + project.source.replace(/^\.\//, '');
+}
+
 function redirectsToLocalPage(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const refresh = doc.querySelector('meta[http-equiv="refresh" i]')?.content || '';
@@ -2639,8 +2696,10 @@ async function loadProjectPage(project, signal, opening = false) {
     }, entry, project.assetRoot !== undefined, opening, !root);
   }
   const ref = project.external;
-  const handle = await handleSetting('source:' + ref.key);
-  if (!handle || (await handle.queryPermission({mode:'read'}) !== 'granted' &&
+  const handle = ref.nativePath
+    ? new LocalEntry('', ref.kind === 'folder' ? 'directory' : 'file', {key:ref.key, name:project.source.split('/')[0]})
+    : await handleSetting('source:' + ref.key);
+  if (!handle || (!ref.nativePath && await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
     throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
   if (ref.kind === 'folder') return folderPage(handle, path => folderFile(handle, path), ref.entry, true, opening);
@@ -2653,21 +2712,21 @@ async function loadProjectPage(project, signal, opening = false) {
 }
 async function openProject(project) {
   const controller = new AbortController();
-  showDialog(L('Opening presentation', '正在打开演示'), '<p>' + safe(project.source) + '</p>');
+  showDialog(L('Opening presentation', '正在打开演示'), '<p>' + safe(displaySource(project)) + '</p>');
   const heading = dialog.firstElementChild;
   const abort = () => controller.abort();
   dialog.addEventListener('close', abort, {once:true});
   let preview;
   try {
-    const notes = await readNotes(project);
     const page = await loadProjectPage(project, controller.signal, true);
     preview = page.preview;
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.presentationSize = await savePresentationSize(project.id);
     if (!dialog.open || dialog.firstElementChild !== heading) return;
-    project.notes = notes;
+    const notes = preview ? [] : await readNotes(project, '');
+    if (!dialog.open || dialog.firstElementChild !== heading) return;
     dialog.close();
-    openEditor(project, page.html, page.url, preview);
+    openEditor({...project, notes, pageKey:''}, page.html, page.url, preview);
     preview = null;
   } catch (error) {
     if (dialog.open && dialog.firstElementChild === heading) throw error;
@@ -2775,33 +2834,36 @@ function validateCatalog(rows) {
 async function readCatalog(folder = appSettings.projectFolder) {
   return validateCatalog(await readJson(indexPath(folder)));
 }
-function readNotesData(data) {
+function readNotesData(data, pageKey) {
   if (!Array.isArray(data)) throw Error(L('The annotation file must contain a list of notes.', '批注文件必须包含批注列表。'));
   const ids = new Set();
-  return orderNotes(data.map(note => {
+  const rows = pageKey === undefined ? data : data.filter(n => (n?.pageKey || '') === pageKey);
+  return orderProjectNotes(rows.map(note => {
     if (typeof note?.id !== 'string' || !note.id || ids.has(note.id))
       throw Error(L('Each note needs a unique ID in its annotation file.', '批注文件中的每条批注都需要唯一的 ID。'));
     ids.add(note.id);
     return normalizeNote(note, note.id);
   }));
 }
-async function readNotes(row) {
-  return readNotesData(await readJson(notesPath(row)));
+async function readNotes(row, pageKey) {
+  return readNotesData(await readJson(notesPath(row)), pageKey);
 }
 async function refresh() {
   const rows = await readCatalog();
   projects = await Promise.all(rows.map(async row => {
-    const project = {description:'', favorite:false, updated:0, ...row, file:row.source};
+    const project = {description:'', favorite:false, updated:0, ...row, file:displaySource(row)};
     try {
       const path = notesPath(row);
       const file = await (await workspaceFile(path)).getFile();
-      project.notes = readNotesData(await readJson(path, file));
+      const notes = readNotesData(await readJson(path, file));
+      project.noteCount = notes.length;
+      project.unassignedCount = notes.filter(note => !note.pageKey).length;
       project.updated = Math.max(project.updated, file.lastModified);
     }
-    catch (error) { project.notes = []; project.noteError = error.message; }
+    catch (error) { project.noteCount = 0; project.noteError = error.message; }
     return project;
   }));
-  if (selected) selected = projects.find(p => p.id === selected.id);
+
 }
 function requireRow(rows, id) {
   const row = rows.find(item => item.id === id);
@@ -2864,10 +2926,18 @@ async function updateStoredNotes(project, edit) {
     return notes;
   });
 }
+async function updatePageNotes(project, edit) {
+  const belongs = note => (note.pageKey || '') === project.pageKey;
+  const all = await updateStoredNotes(project, notes => [
+    ...notes.filter(note => !belongs(note)), ...edit(notes.filter(belongs))
+  ]);
+  return all.filter(belongs);
+}
 async function persistNotePatches(project, changes) {
   return updateStoredNotes(project, notes => {
-    for (const [id, patch] of changes) applyNoteChange({notes}, id, patch);
-    return notes;
+    const collection = {notes};
+    for (const [id, patch] of changes) applyNoteChange(collection, id, patch);
+    return collection.notes;
   });
 }
 async function updateSettings(change) {
@@ -3026,27 +3096,48 @@ function editProjectDetails(project) {
   const id = project?.id || newId();
   let assetRoot = project?.assetRoot;
   let external = project?.external || null;
+  let selectedSource = project?.source;
   showDialog(project ? L('Edit project details', '编辑项目信息') : L('Add project', '添加项目'),
     `<form class="project-details">
     <label class="field">${L('Project title', '项目标题')}<input name="title" ${project ? 'required' : ''} value="${safe(project?.title || '')}" placeholder="${L('Page title', '网页标题')}"></label>
     <label class="field">${L('Description', '简介')}<textarea name="description">${safe(project?.description || '')}</textarea></label>
-    <label class="field">${L('HTML path or URL', 'HTML 路径或网址')}<input required name="source" value="${safe(project?.source || '')}" placeholder="examples/lesson.html"></label>
+    <label class="field">${L('HTML path or URL', 'HTML 路径或网址')}<textarea required name="source" rows="1" spellcheck="false" placeholder="./examples/lesson.html">${safe(project ? displaySource(project) : '')}</textarea><small id="source-base" hidden></small></label>
     <div class="field-row"><button type="button" class="btn" id="file-pick">${L('Choose HTML file', '选择 HTML 文件')}</button>
     <button type="button" class="btn" id="folder-pick">${L('Choose source folder', '选择来源文件夹')}</button></div>
     <div id="entries"></div>
     <label class="field">${L('Annotation path', '批注路径')}<input required name="annotationPath" value="${safe(project?.annotationPath || 'annotations/' + id + '.json')}"></label>
-    <p>${L('HTML paths start at the app folder. Annotation paths start at the project folder.', 'HTML 路径相对于应用文件夹，批注路径相对于项目文件夹。')}</p>
+    <p>${L('Use ./ for app files or choose an external source. Annotation paths start at the project folder.', '应用内的路径以 ./ 开头，外部来源可通过选择按钮添加。批注路径相对于项目文件夹。')}</p>
     ${presentationSizeFields(project?.presentationSize)}
     <div class="dialog-actions"><button type="button" class="btn" data-close>${L('Cancel', '取消')}</button><button class="btn primary">${L('Save changes', '保存更改')}</button></div>
     </form>`);
   const form = $('form', dialog), fields = form.elements;
   const readSize = bindPresentationSize(form);
-  fields.source.oninput = () => { external = null; assetRoot = undefined; $('#entries').replaceChildren(); };
+  function showSourceBase() {
+    const hint = $('#source-base', form);
+    hint.hidden = !external || !!external.nativePath;
+    if (!hint.hidden) {
+      const base = selectedSource.slice(0, -(external.entry.length + 1));
+      hint.textContent = external.kind === 'folder'
+        ? L('Selected folder: ', '所选文件夹：') + base
+        : L('Relative to the selected file’s folder.', '相对于所选文件所在的文件夹。');
+      if (document.querySelector('meta[name="presentwin-source-picker"]'))
+        hint.textContent += L(' Reselect the source to show its full system path.', ' 重新选择来源即可显示完整系统路径。');
+    }
+  }
+  showSourceBase();
+  fields.source.oninput = () => {
+    external = null;
+    assetRoot = undefined;
+    $('#entries').replaceChildren();
+    showSourceBase();
+  };
   async function useSource(source, handle) {
     const location = await sourceLocation(source, handle);
-    fields.source.value = location.source;
+    selectedSource = location.source;
+    fields.source.value = displaySource(location);
     external = location.external;
     assetRoot = location.assetRoot;
+    showSourceBase();
     if (!fields.title.value.trim()) {
       const page = await loadProjectPage(location);
       fields.title.value = page.title;
@@ -3076,7 +3167,7 @@ function editProjectDetails(project) {
     button.disabled = true;
     try {
       const row = {id, title:fields.title.value.trim(), description:fields.description.value.trim(),
-        source:validateSource(fields.source.value), external, assetRoot, annotationPath:annotationPath(fields.annotationPath.value)};
+        source:validateSource(external ? selectedSource : fields.source.value), external, assetRoot, annotationPath:annotationPath(fields.annotationPath.value)};
       const size = readSize();
       if (size && (size.width !== project?.presentationSize?.width || size.height !== project?.presentationSize?.height))
         row.presentationSize = size;
@@ -3120,15 +3211,15 @@ function guideContent() {
     [
       L('Edit notes beside the page', '在页面旁编辑批注'),
       L(
-        '<ol><li>Choose <b>Prepare → Add note</b> and click beside the content you want to explain. Type in <b>Private note</b>. Your words appear beside the pin as you type.</li><li>Prepare shows each note in its saved <b>At start</b> state. Click a note heading to edit it. Use <b>Change note number</b> to move it. Choosing an occupied number advances the other notes at that number and above by one. To close gaps in the numbering, choose <b>Rearrange Note</b> in Prepare. Click the heading again to return to the list, or click another pin to switch notes. Drag the preview’s title bar to move the box around its pin. Drag the striped corner to resize it. You can also focus either handle and use the arrow keys. The presenter view uses the saved size and position.</li><li>Text, box size, pin position, and operations save automatically. Drag a pin to move it. Under <b>Pin placement</b>, choose <b>Follow element</b> to keep it attached to moving content. Choose <b>Fixed page position</b> to keep its page coordinates when a section expands. It still scrolls with the page. If a red warning appears, use <b>Place again</b> or choose a new operation target.</li></ol>',
-        '<ol><li>选择<b>准备 → 添加批注</b>，在要讲解的内容旁单击。在<b>私有批注</b>中输入文字，即可在标记旁看到预览。</li><li>进入准备模式时，各批注按保存的<b>开始时</b>状态显示。点击批注标题可进行编辑。选择<b>修改批注编号</b>可重新编号，若编号已被使用，其他编号大于或等于它的批注会顺延一位。要消除编号空缺，点击准备界面的<b>整理批注编号</b>。再次点击标题返回列表，也可以点击其他标记切换批注。拖动预览框的标题栏可在标记附近移动批注框，拖动带斜纹的角可调整大小。也可以选中标题栏或斜纹角后用方向键调整。演示时会使用保存的位置和尺寸。</li><li>文字、批注框大小、标记位置和操作均会自动保存。拖动标记可改变位置。在<b>标记定位</b>中选择<b>跟随元素</b>，标记会随元素移动。选择<b>固定在页面位置</b>，展开内容时标记的页面坐标保持不变，滚动时标记随页面移动。如有红色警告，请<b>重新放置</b>标记或选择新的操作目标。</li></ol>'
+        '<ol><li>Choose <b>Prepare → Add note</b> and click beside the content you want to explain. Type in <b>Private note</b>. Your words appear beside the pin as you type.</li><li>In a multi-page folder project, each page has its own notes and numbering. The library card counts all pages. Under <b>Workspace → Assign older notes to this page</b>, you can place notes saved before page tracking.</li><li>Prepare shows each note in its saved <b>At start</b> state. Click a note heading to edit it. Use <b>Change note number</b> to move it. Choosing an occupied number advances the other notes at that number and above by one. To close gaps in the numbering, choose <b>Rearrange Note</b> in Prepare. Click the heading again to return to the list, or click another pin to switch notes. Drag the preview’s title bar to move the box around its pin. Drag the striped corner to resize it. You can also focus either handle and use the arrow keys. The presenter view uses the saved size and position.</li><li>Text, box size, pin position, and operations save automatically. Drag a pin to move it. Under <b>Pin placement</b>, choose <b>Follow element</b> to keep it attached to moving content. Choose <b>Fixed page position</b> to keep its page coordinates when a section expands. It still scrolls with the page. If a red warning appears, use <b>Place again</b> or choose a new operation target.</li></ol>',
+        '<ol><li>选择<b>准备 → 添加批注</b>，在要讲解的内容旁单击。在<b>私有批注</b>中输入文字，即可在标记旁看到预览。</li><li>多页文件夹项目按页显示批注，每页独立编号。文稿库卡片显示所有页面的批注总数。要给旧版批注指定页面，请打开对应页面，选择<b>工作区 → 将旧批注归到当前页</b>。</li><li>进入准备模式时，各批注按保存的<b>开始时</b>状态显示。点击批注标题可进行编辑。选择<b>修改批注编号</b>可重新编号，若编号已被使用，其他编号大于或等于它的批注会顺延一位。要消除编号空缺，点击准备界面的<b>整理批注编号</b>。再次点击标题返回列表，也可以点击其他标记切换批注。拖动预览框的标题栏可在标记附近移动批注框，拖动带斜纹的角可调整大小。也可以选中标题栏或斜纹角后用方向键调整。演示时会使用保存的位置和尺寸。</li><li>文字、批注框大小、标记位置和操作均会自动保存。拖动标记可改变位置。在<b>标记定位</b>中选择<b>跟随元素</b>，标记会随元素移动。选择<b>固定在页面位置</b>，展开内容时标记的页面坐标保持不变，滚动时标记随页面移动。如有红色警告，请<b>重新放置</b>标记或选择新的操作目标。</li></ol>'
       )
     ],
     [
       L('Set the initial state and operations', '设置初始状态和触发操作'),
       L(
-        '<p>Choose <b>Add operation</b>. Under <b>Target</b>, choose <b>Pick on page</b> and click the element. Under <b>Condition</b>, choose what it must do. Under <b>Action</b>, choose how the note responds.</p><ul><li>For example, pick the phase slider, choose <b>Value ≥</b>, enter 90, and choose <b>Expand</b>. You can also choose <b>Capture value</b>, move the slider, and choose <b>Use this value</b>.</li><li>Pick a checkbox or switch for checked or unchecked conditions. For a dropdown or radio group, choose the option to watch. Page elements also support clicks, hover, appearance, and disappearance. Use <b>Use CSS selector</b> for content that will appear later.</li><li>Choose <b>Page scroll</b> for a whole-page percentage, or enable <b>Pick enclosing scroll panel</b> in the picker and click inside the panel. Choose <b>Keyboard</b> to record a key or <b>Presenter note</b> to follow another note.</li><li><b>Alter</b> toggles the note on each trigger. <b>Expand while true</b> follows the condition in both directions. With a click or key it follows the press and release. When several operations match the same event, the last match decides the state.</li></ul>',
-        '<p>点击<b>添加操作</b>。在<b>触发对象</b>中点击<b>在页面上选择</b>，再点击要监听的元素。在<b>触发条件</b>中选择何时触发，在<b>执行动作</b>中选择批注如何响应。</p><ul><li>例如，选中相位滑块，在<b>数值 ≥</b>后输入 90，执行动作选<b>展开</b>。也可以点击<b>采集数值</b>，移动滑块，再点击<b>使用此值</b>。</li><li>复选框和开关可监听勾选或取消勾选；下拉列表和单选组可指定要监听的选项。页面元素也支持点击、悬停、出现和消失。对于稍后才会出现的元素，选择<b>使用 CSS 选择器</b>。</li><li>选择<b>页面滚动</b>可设置整页进度，要监听面板，勾选<b>选择所在滚动面板</b>并点击面板内部。选择<b>键盘</b>可录入按键，选择<b>演讲者批注</b>可监听另一条批注。</li><li><b>切换展开或收起</b>会在每次触发时切换批注状态。<b>条件成立时展开</b>会在条件失效时收起，点击和按键则在松开时收起。同一事件匹配多项操作时，由最后匹配的操作决定状态。</li></ul>'
+        '<p>Choose <b>Add operation</b>. Under <b>Target</b>, choose <b>Pick on page</b> and click the element. Under <b>Condition</b>, choose what it must do. Under <b>Action</b>, choose how the note responds.</p><ul><li>For example, pick the phase slider, choose <b>Value ≥</b>, enter 90, and choose <b>Expand</b>. You can also choose <b>Capture value</b>, move the slider, and choose <b>Use this value</b>.</li><li>To match a visual state, pick the element, choose <b>Matches recorded state</b>, adjust the page, then click <b>Record current state</b>. This captures text and background colors, font weight, center position, and size together.</li><li>Pick a checkbox or switch for checked or unchecked conditions. For a dropdown or radio group, choose the option to watch. Page elements also support clicks, hover, appearance, and disappearance. Use <b>Use CSS selector</b> for content that will appear later.</li><li>Choose <b>Page scroll</b> for a whole-page percentage, or enable <b>Pick enclosing scroll panel</b> in the picker and click inside the panel. Choose <b>Keyboard</b> to record a key or <b>Presenter note</b> to follow another note.</li><li><b>Alter</b> toggles the note on each trigger. <b>Expand while true</b> follows the condition in both directions. With a click or key it follows the press and release. When several operations match the same event, the last match decides the state.</li></ul>',
+        '<p>点击<b>添加操作</b>。在<b>触发对象</b>中点击<b>在页面上选择</b>，再点击要监听的元素。在<b>触发条件</b>中选择何时触发，在<b>执行动作</b>中选择批注如何响应。</p><ul><li>例如，选中相位滑块，在<b>数值 ≥</b>后输入 90，执行动作选<b>展开</b>。也可以点击<b>采集数值</b>，移动滑块，再点击<b>使用此值</b>。</li><li>要匹配外观，选中元素后选择<b>与记录的状态一致</b>。把页面调整到目标状态，再点<b>记录当前状态</b>，即可同时记录文字色、背景色、字重、中心位置和尺寸。</li><li>复选框和开关可监听勾选或取消勾选；下拉列表和单选组可指定要监听的选项。页面元素也支持点击、悬停、出现和消失。对于稍后才会出现的元素，选择<b>使用 CSS 选择器</b>。</li><li>选择<b>页面滚动</b>可设置整页进度，要监听面板，勾选<b>选择所在滚动面板</b>并点击面板内部。选择<b>键盘</b>可录入按键，选择<b>演讲者批注</b>可监听另一条批注。</li><li><b>切换展开或收起</b>会在每次触发时切换批注状态。<b>条件成立时展开</b>会在条件失效时收起，点击和按键则在松开时收起。同一事件匹配多项操作时，由最后匹配的操作决定状态。</li></ul>'
       )
     ],
     [
@@ -3468,7 +3559,7 @@ function audienceAnimations() {
 }
 
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
+function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pageKey) {
   if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
@@ -3478,7 +3569,8 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     timer = 0,
     lastFrame = '',
     lastPins = '';
-  const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, ...fields }, '*');
+  const documentId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, documentId, ...fields }, '*');
   const motion = createAnimations(() => {
     clearTimeout(timer);
     snapshot();
@@ -3792,7 +3884,34 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     return [...el.getClientRects()].some(rect => rect.width > 0 && rect.height > 0);
   }
   function sendAction(event) { send('action', {event, session}); }
+  // Measure in the presentation's own CSS coordinates. A nested scroller
+  // supplies the reference rectangle and scroll offset for its content.
+  function appearance(el) {
+    if (!el || !isVisible(el)) return null;
+    const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+    let left = -scrollX, top = -scrollY, width = innerWidth, height = innerHeight;
+    for (let parent = el.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+      const css = getComputedStyle(parent);
+      if (!(/auto|scroll/.test(css.overflowX) && parent.scrollWidth > parent.clientWidth) &&
+          !(/auto|scroll/.test(css.overflowY) && parent.scrollHeight > parent.clientHeight)) continue;
+      const box = parent.getBoundingClientRect();
+      left = box.left + parent.clientLeft - parent.scrollLeft;
+      top = box.top + parent.clientTop - parent.scrollTop;
+      width = parent.clientWidth;
+      height = parent.clientHeight;
+      break;
+    }
+    if (!width || !height) return null;
+    const percent = (v, size) => Math.round(10000 * v / size) / 100;
+    return {color:style.color, background:style.backgroundColor, weight:style.fontWeight,
+      x:percent(rect.left + rect.width/2 - left, width), y:percent(rect.top + rect.height/2 - top, height),
+      width:percent(rect.width,width), height:percent(rect.height,height)};
+  }
   function readObservation(el, kind) {
+    if (kind === 'appearance') {
+      const value = appearance(el);
+      return value ? {value} : {absent:true};
+    }
     if (kind === 'visibility') return {value:isVisible(el)};
     if (!el || disabled(el)) return {absent:true};
     if (kind === 'scroll') return {value:scrollProgress(el)};
@@ -3826,6 +3945,19 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
       previous.set(key,encoded);
     }
   }
+  let appearanceRequest = 0, appearanceWatches = [];
+  function sampleAppearance() {
+    observeConditions(appearanceWatches);
+    appearanceRequest = requestAnimationFrame(sampleAppearance);
+  }
+  function watchAppearance() {
+    appearanceWatches = live ? watched.filter(item => item.kind === 'appearance') : [];
+    if (appearanceWatches.length && !appearanceRequest) appearanceRequest = requestAnimationFrame(sampleAppearance);
+    if (!appearanceWatches.length && appearanceRequest) {
+      cancelAnimationFrame(appearanceRequest);
+      appearanceRequest = 0;
+    }
+  }
   function captureValue() {
     if (picking?.mode !== 'value') return;
     const el = picking.selector ? find(picking.selector) : document.scrollingElement;
@@ -3835,14 +3967,14 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     picking.lastValue = value;
     send('sample',{token:picking.token,value});
   }
-  function visibilitySelector(el) {
+  function visibilitySelector(el, preferClass) {
     if (el.id) return path(el);
     for (const attr of ['data-testid', 'data-id', 'name']) {
       if (!el.getAttribute(attr)) continue;
       const selector = el.localName + '[' + attr + '=' + CSS.escape(el.getAttribute(attr)) + ']';
       if (document.querySelectorAll(selector).length === 1) return selector;
     }
-    for (const cls of el.classList) {
+    if (preferClass) for (const cls of el.classList) {
       const selector = el.localName + '.' + CSS.escape(cls);
       if (document.querySelectorAll(selector).length === 1) return selector;
     }
@@ -3858,12 +3990,12 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     if (picking?.mode === 'target' && e.type === 'click') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const chosen = pickElement(el,picking.panelOnly);
+      const chosen = picking.read === 'appearance' && !picking.panelOnly ? el : pickElement(el,picking.panelOnly);
       if (!chosen) {
         send('missing-panel',{token:picking.token});
         return;
       }
-      send('sample',{token:picking.token,selector:visibilitySelector(chosen),facts:describe(chosen)});
+      send('sample',{token:picking.token,selector:visibilitySelector(chosen,picking.read === 'visibility'),facts:describe(chosen)});
       return;
     }
     if (live && (e.type === 'input' || e.type === 'change')) {
@@ -4006,7 +4138,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
   addEventListener('resize', referencesChanged);
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
-    if (e.source !== parent || !e.data) return;
+    if (e.source !== parent || e.data?.documentId !== documentId) return;
     if (e.data.pt === 'leave-hover') {
       pointerInside = false;
       if (live) updateHover(new Set());
@@ -4014,6 +4146,10 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     }
     if (e.data.pt === 'release-pointer') {
       release(e.data.id);
+      return;
+    }
+    if (e.data.pt === 'record-state') {
+      send('recorded-state', {token:e.data.token, value:appearance(find(e.data.selector))});
       return;
     }
     if (e.data.pt === 'locate') {
@@ -4071,6 +4207,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    watchAppearance();
     motion.live(live);
     if (mediaGeneration !== e.data.mediaGeneration) {
       mediaGeneration = e.data.mediaGeneration;
@@ -4079,9 +4216,10 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
       if (live && mediaGeneration) {
         const channel = new MessageChannel();
         media = createMedia(channel.port1);
-        parent.postMessage({pt:'stage', type:'media-port', generation:mediaGeneration}, '*', [channel.port2]);
+        parent.postMessage({pt:'stage', type:'media-port', documentId, generation:mediaGeneration}, '*', [channel.port2]);
       }
     }
+    if (e.data.refresh) previousFacts = '';
     references = e.data.references;
     referencesDirty = !starting;
     sampleDirty = !starting;
@@ -4116,7 +4254,9 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
       attributes: true,
       characterData: true
     });
-    send('ready');
+    send('ready', {pageKey});
+    addEventListener('pagehide', () => send('departing'));
+    addEventListener('pageshow', e => { if (e.persisted) send('ready', {pageKey}); });
     schedule();
     // Fallback pixel snapshots, programmatic inputs and moving note anchors still need polling.
     setInterval(() => {
@@ -4192,7 +4332,7 @@ function audienceBridge(createMedia, createAnimations) {
   parent.postMessage({ pt: 'mirror-ready' }, '*');
 }
 
-function stageDocument(html, pageUrl, folderBase) {
+function stageDocument(html, pageUrl, folderBase, pageKey = '') {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   if (pageUrl) {
     const base = dom.querySelector('base[href]') || dom.createElement('base');
@@ -4210,7 +4350,7 @@ function stageDocument(html, pageUrl, folderBase) {
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
     ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
-    ',' + presenterAnimations.toString() +
+    ',' + presenterAnimations.toString() + ',' + JSON.stringify(pageKey).replace(/</g, '\\u003c') +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
@@ -4429,8 +4569,8 @@ function renderCards() {
 function card(p) {
   const title = safe(p.title);
   const noteCount = p.noteError ? L('Check annotation path', '请检查批注路径') : L(
-    `${p.notes.length} ${p.notes.length === 1 ? 'note' : 'notes'}`,
-    `${p.notes.length} 条批注`
+    `${p.noteCount} ${p.noteCount === 1 ? 'note' : 'notes'}`,
+    `${p.noteCount} 条批注`
   );
   return `<article class="card" data-id="${safe(p.id)}">
     <div class="card-body"><div class="card-title"><h3>${title}</h3><button class="icon-btn ${p.favorite ? 'on' : ''}" data-action="star" aria-label="${L('Star ', '收藏：')}${title}" aria-pressed="${p.favorite}">${icon('star')}</button></div>
@@ -4517,6 +4657,7 @@ let editExpanded = new Set();
 function initialNoteState(notes) {
   return new Set(notes.filter(visibleInitially).map(note => note.id));
 }
+let stageDocumentId = '', chapterPreview = null;
 let operationSession = '';
 let mediaGeneration = '';
 const conditionHistory = new Map();
@@ -4524,6 +4665,8 @@ let pickIndex = -1,
   pinViewport = null;
 function openEditor(project, html, pageUrl, preview) {
   selected = project;
+  chapterPreview = preview;
+  stageDocumentId = '';
   targetNames = new Map();
   live = false;
   stageReady = false;
@@ -4543,7 +4686,7 @@ function openEditor(project, html, pageUrl, preview) {
   pickIndex = -1;
   app.innerHTML = `<main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
     <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}
-    <button type="button" class="btn" id="project-settings"></button></aside>
+    <button type="button" class="btn" id="project-settings"></button><button type="button" class="btn" id="assign-older" hidden></button></aside>
     <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
     <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
     <div class="editor-guidance"><div id="operation-help" hidden></div></div>
@@ -4557,6 +4700,8 @@ function openEditor(project, html, pageUrl, preview) {
     endLive();
     await refresh();
     preview?.close();
+    chapterPreview = null;
+    stageDocumentId = '';
     layoutObserver?.disconnect();
     selected = null;
     draft = null;
@@ -4575,10 +4720,11 @@ function openEditor(project, html, pageUrl, preview) {
   };
   $('#project-settings').onclick = () => {
     $('#editor-settings').hidePopover();
-    editPresentationSize(project);
+    editPresentationSize(selected);
   };
+  $('#assign-older').onclick = guard(assignOlderNotes);
   $('#add').onclick = () =>
-    beginPlace({ id: newId(), text: '', initiallyExpanded: false, operations: [] }, 'new');
+    beginPlace({ id: newId(), ...(selected.pageKey ? {pageKey:selected.pageKey} : {}), text: '', initiallyExpanded: false, operations: [] }, 'new');
   bindLanguageControl(() => {
     $('#editor-settings').hidePopover();
     renderChrome();
@@ -4589,10 +4735,7 @@ function openEditor(project, html, pageUrl, preview) {
   bindPlacement();
   bindOperationHelp();
   const stage = $('#stage');
-  stage.onload = () => {
-    stageReady = true;
-    configure(true);
-  };
+
   project.presentationSize ??= presenterWindowSize();
   renderChrome();
   fitPresentation();
@@ -4623,6 +4766,10 @@ function renderChrome() {
     : icon('play') + L('Present', '开始演示');
   $('#add').innerHTML = icon('plus', 15) + L('Add note', '添加批注');
   $('#add').hidden = live;
+  $('#add').disabled = !stageReady;
+  $('#session').disabled = !live && !stageReady;
+  $('#assign-older').hidden = live || !stageReady || !chapterPreview || !selected.unassignedCount;
+  $('#assign-older').textContent = L('Assign older notes to this page', '将旧批注归到当前页');
   const rearrange = $('#rearrange-notes');
   rearrange.textContent = L('Rearrange Note', '整理批注编号');
   rearrange.title = L('Number the notes consecutively in their current order.', '按当前顺序将批注从 1 开始连续编号。');
@@ -4680,7 +4827,9 @@ function startLive() {
   // DOM, form and scroll changes. Messages from the former frame fail the source check.
   const previousStage = $('#stage');
   const stage = previousStage.cloneNode(false);
-  stage.onload = previousStage.onload;
+  if (chapterPreview && selected.pageKey)
+    stage.src = chapterPreview.base + selected.pageKey.split('/').map(encodeURIComponent).join('/');
+  stageDocumentId = '';
   stageReady = false;
   pins.clear();
   pinViewport = null;
@@ -4723,7 +4872,89 @@ window.addEventListener('pagehide', () => {
   if (audience && !audience.closed) audience.close();
 });
 function stageMessage(message) {
-  $('#stage')?.contentWindow.postMessage(message, '*');
+  $('#stage')?.contentWindow.postMessage({...message, documentId:stageDocumentId}, '*');
+}
+// The same iframe WindowProxy survives chapter navigation. Bind observations
+// and asynchronous disk reads to the document that requested them.
+function clearChapter() {
+  stageReady = false;
+  if (dialog.open) dialog.close();
+  selected = {...selected, notes:[], pageKey:''};
+  draft = null;
+  activeNote = '';
+  picking = placement = locating = drag = null;
+  pins.clear();
+  targetNames.clear();
+  pinViewport = null;
+  expanded.clear();
+  editExpanded.clear();
+  presenterKeys.clear();
+  conditionHistory.clear();
+  if (live) liveOperations = operationIndex([]);
+  $('#pins').classList.remove('dragging');
+  renderChrome();
+  renderOverlay();
+}
+async function stageArrived(msg) {
+  stageDocumentId = msg.documentId;
+  if (chapterPreview) {
+    clearChapter();
+    const project = selected;
+    await finishNoteWrites();
+    const notes = await readNotes(project, msg.pageKey);
+    if (stageDocumentId !== msg.documentId || selected !== project) return;
+    selected = {...project, notes, pageKey:msg.pageKey};
+    editExpanded = initialNoteState(notes);
+    if (live) {
+      expanded = initialNoteState(notes);
+      liveOperations = operationIndex(notes);
+      operationSession = newId();
+      applyOperations({type:'start'});
+    }
+    if (mediaGeneration) mediaGeneration = newId();
+    lastFrame = null;
+    renderOverlay();
+  }
+  stageReady = true;
+  renderChrome();
+  configure(true);
+}
+
+async function assignOlderNotes() {
+  const project = selected;
+  const legacy = await readNotes(project, '');
+  if (selected !== project || !stageReady || !project.pageKey) return;
+  $('#editor-settings').hidePopover();
+  showDialog(L('Assign older notes to this page', '将旧批注归到当前页'),
+    '<p>' + safe(project.pageKey) + '</p><form>' + legacy.map(n =>
+      '<label class="row"><input type="checkbox" name="older" value="'+safe(n.id)+'"><span>'+
+      safe(n.text || noteLabel(n.number ?? legacy.indexOf(n)+1))+'</span></label>').join('') +
+    '<div class="dialog-actions"><button type="button" class="btn" data-close>'+L('Cancel','取消')+
+    '</button><button class="btn primary">'+L('Assign selected notes','将所选批注归到本页')+'</button></div></form>');
+  dialog.querySelector('form').onsubmit = guard(async e => {
+    e.preventDefault();
+    const ids = new Set(new FormData(e.target).getAll('older'));
+    if (!ids.size || selected !== project) return;
+    await finishNoteWrites();
+    const result = await updateStoredNotes(project, notes => {
+      const here = notes.filter(n => n.pageKey === project.pageKey);
+      let next = here.reduce((max,n,i) => Math.max(max,n.number ?? i+1),0);
+      for (const [i,n] of here.entries()) n.number ??= i+1;
+      for (const n of notes) if (!n.pageKey && ids.has(n.id)) {
+        n.pageKey = project.pageKey;
+        n.number = validNoteNumber(++next);
+      }
+      return orderProjectNotes(notes);
+    });
+    if (selected !== project) return;
+    project.notes = result.filter(n => n.pageKey === project.pageKey);
+    project.unassignedCount = result.filter(n => !n.pageKey).length;
+    editExpanded = initialNoteState(project.notes);
+    dialog.close();
+    renderChrome();
+    renderOverlay();
+    configure(true);
+  });
 }
 let liveOperations;
 function configure(refresh = false) {
@@ -4760,20 +4991,23 @@ window.addEventListener('message', (e) => {
   }
   if (e.source !== $('#stage')?.contentWindow || e.data?.pt !== 'stage') return;
   const msg = e.data;
+  if (msg.type === 'ready') {
+    if (!msg.documentId || typeof msg.pageKey !== 'string' || (chapterPreview && !htmlName(msg.pageKey))) return;
+    guard(stageArrived)(msg);
+    return;
+  }
+  if (msg.documentId !== stageDocumentId) return;
+  if (msg.type === 'departing' && chapterPreview) {
+    stageDocumentId = '';
+    clearChapter();
+    return;
+  }
+  if (!stageReady) return;
   if (msg.type === 'media-port' && e.ports[0]) {
     if (live && audience && !audience.closed && msg.generation === mediaGeneration)
       audience.postMessage({pt:'media-port', generation:mediaGeneration}, '*', [e.ports[0]]);
     else e.ports[0].close();
     return;
-  }
-  if (msg.type === 'ready') {
-    // Each chapter has a new set of canvas and video elements.
-    if (mediaGeneration && $('#stage').hasAttribute('src')) {
-      mediaGeneration = newId();
-      lastFrame = null;
-    }
-    stageReady = true;
-    configure(true);
   }
   if (msg.type === 'frame' && live && audience && !audience.closed) {
     lastFrame = msg.frame;
@@ -4815,6 +5049,15 @@ window.addEventListener('message', (e) => {
       row.querySelectorAll('[data-summary]').forEach(el=>{
         el.textContent = summaryOf(note.operations[Number(el.dataset.summary)]);
       });
+    }
+  }
+  if (msg.type === 'recorded-state' && picking?.mode === 'appearance' && picking.token === msg.token && draft && !live) {
+    if (validAppearance(msg.value)) {
+      picking.sample = {value:msg.value};
+      finishCapture();
+    } else {
+      cancelPick();
+      tell(L('Make the selected element visible before recording.', '请先让选定元素显示，再记录状态。'));
     }
   }
   if (msg.type === 'sample' && picking && picking.token === msg.token && draft && !live) {
@@ -4872,6 +5115,7 @@ function applyOperations(event) {
       const wasTrue = conditionHistory.get(op);
       conditionHistory.set(op,truth);
       if (op.action !== 'follow' && (!truth || cause.initial)) continue;
+      if (read === 'appearance' && wasTrue && op.action !== 'follow') continue;
       if (op.action === 'alter' && wasTrue && !['click','note'].includes(read)) continue;
       const open = op.action === 'follow' ? truth : op.action === 'alter' ? !expanded.has(note.id) : op.action === 'expand';
       results.set(note.id,open);
@@ -5420,7 +5664,7 @@ function applyNoteChange(project, id, patch) {
     project.notes[i] = { ...base, ...patch };
   } else if (patch.id) {
     project.notes.push({ ...patch });
-    orderNotes(project.notes);
+    project.notes = orderProjectNotes(project.notes);
   }
 }
 function pendingPatch(entry) {
@@ -5522,9 +5766,14 @@ function targetLabel(target) {
   const name = facts?.label || target.label || target.selector;
   return [L(...(CONTROL_LABELS[control] || SOURCE_LABELS.element)),name].filter(Boolean).join(' · ');
 }
+function appearanceLabel(value) {
+  return L('Text ', '文字色 ') + value.color + L(' · Background ', ' · 背景色 ') + value.background +
+    L(' · Weight ', ' · 字重 ') + value.weight + L(' · Center ', ' · 中心 ') + value.x+'%, '+value.y+'%'+
+    L(' · Size ', ' · 尺寸 ') + value.width+'% × '+value.height+'%';
+}
 function summaryOf(op) {
   const {condition} = op;
-  const value = condition.label ?? condition.value;
+  const value = condition.kind === 'appearance' && condition.value ? appearanceLabel(condition.value) : condition.label ?? condition.value;
   const unit = CONDITIONS[condition.kind].param === 'percent' ? '%' : '';
   return [targetLabel(op.target),L(...CONDITIONS[condition.kind].labels) +
     (value == null ? '' : ' ' + (value === '' ? '“”' : value) + unit),L(...ACTIONS[op.action])].join(' → ');
@@ -5537,6 +5786,7 @@ function finishCapture() {
     const {selector,facts} = sample;
     targetNames.set(selector,facts);
     op.target = {kind:'element',selector,signature:facts.signature,label:facts.label,control:facts.control};
+    if (op.condition.kind === 'appearance') delete op.condition.value;
     if (!conditionsFor(op.target,facts).includes(op.condition.kind)) op.condition = {kind:'clicked'};
     if (CONDITIONS[op.condition.kind].param === 'option' && !facts.options.some(o=>o[0] === op.condition.value))
       op.condition = {kind:op.condition.kind};
@@ -5639,6 +5889,7 @@ function selectOption(value,label,selected,hint='') {
     (hint ? ' aria-description="'+safe(hint)+'"'+(CSS.supports('appearance','base-select') ? '' : ' title="'+safe(hint)+'"') : '')+'>'+safe(label)+'</option>';
 }
 const observationHints = {
+  appearance:['Record the element’s text color, background, weight, position and size together.', '一次记录元素的文字色、背景色、字重、位置和尺寸。'],
   click:['Activate the picked element. With Expand while true, hold and release it.', '点击选定元素。配合“条件成立时展开”时，按住展开，松开收起。'],
   hover:['The pointer is over the element or one of its children.', '指针位于元素或其子元素上。'],
   visibility:['Tracks whether the page displays this element, even offscreen.', '监听元素是否显示，包括屏幕范围外的元素。'],
@@ -5677,6 +5928,10 @@ function parameterFields(op, facts) {
   const {condition,target} = op, param = CONDITIONS[condition.kind].param;
   if (!param) return '';
   const value = condition.value ?? '';
+  if (param === 'appearance')
+    return '<button type="button" class="btn" data-capture="appearance"'+(target.selector ? '' : ' disabled')+'>'+
+      L('Record current state','记录当前状态')+'</button>' +
+      (condition.value ? '<small>'+safe(appearanceLabel(condition.value))+'</small>' : '');
   if (param === 'option') {
     const options = facts?.options || [];
     const prompt = '<option disabled'+(condition.value == null ? ' selected' : '')+'>'+L('Choose an option','选择选项')+'</option>';
@@ -5809,6 +6064,10 @@ function bindNoteForm(form) {
     const op = draft.operations[index], mode = button.dataset.capture;
     picking = {mode,token:newId(),selector:op.target.selector || '',read:CONDITIONS[op.condition.kind].read};
     pickIndex = index;
+    if (mode === 'appearance') {
+      stageMessage({pt:'record-state', token:picking.token, selector:picking.selector});
+      return;
+    }
     renderOverlay();
     configure();
     if (mode === 'key') $('#key-capture').focus();
@@ -5847,7 +6106,8 @@ async function rearrangeNotes() {
   try {
     await finishNoteWrites();
     const compact = notes => notes.map((note, i) => ({...note, number: i + 1}));
-    project.notes = await updateStoredNotes(project, compact);
+    project.notes = await updatePageNotes(project, compact);
+    if (selected !== project) return;
     if (draft) {
       const current = project.notes.find(note => note.id === activeNote);
       draft = current ? structuredClone(current) : null;
@@ -5887,7 +6147,8 @@ function changeNoteNumber(id) {
     try {
       await finishNoteWrites();
       const edit = notes => renumberNote(notes, id, destination);
-      project.notes = await updateStoredNotes(project, edit);
+      project.notes = await updatePageNotes(project, edit);
+      if (selected !== project) return;
       draft = structuredClone(project.notes.find(note => note.id === id));
       renderOverlay();
       configure(true);
@@ -5920,7 +6181,7 @@ function brokenOperation(op, ownerId) {
   if (!facts) return false;
   if (condition.kind === 'legacy-input') return false;
   if (!conditionsFor(target,facts).includes(condition.kind)) return true;
-  if (spec.read === 'hover') return false;
+  if (spec.read === 'hover' || spec.read === 'appearance') return false;
   if (facts.disabled || spec.read === 'scroll' && !facts.scrollable) return true;
   if (facts.readOnly && ['checked','number','text','selection'].includes(spec.read)) return true;
   if (spec.read === 'number') return Number(condition.value)<Number(facts.min) || Number(condition.value)>Number(facts.max);

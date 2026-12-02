@@ -1,5 +1,5 @@
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
+function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pageKey) {
   if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
@@ -9,7 +9,8 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     timer = 0,
     lastFrame = '',
     lastPins = '';
-  const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, ...fields }, '*');
+  const documentId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, documentId, ...fields }, '*');
   const motion = createAnimations(() => {
     clearTimeout(timer);
     snapshot();
@@ -323,7 +324,34 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     return [...el.getClientRects()].some(rect => rect.width > 0 && rect.height > 0);
   }
   function sendAction(event) { send('action', {event, session}); }
+  // Measure in the presentation's own CSS coordinates. A nested scroller
+  // supplies the reference rectangle and scroll offset for its content.
+  function appearance(el) {
+    if (!el || !isVisible(el)) return null;
+    const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+    let left = -scrollX, top = -scrollY, width = innerWidth, height = innerHeight;
+    for (let parent = el.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+      const css = getComputedStyle(parent);
+      if (!(/auto|scroll/.test(css.overflowX) && parent.scrollWidth > parent.clientWidth) &&
+          !(/auto|scroll/.test(css.overflowY) && parent.scrollHeight > parent.clientHeight)) continue;
+      const box = parent.getBoundingClientRect();
+      left = box.left + parent.clientLeft - parent.scrollLeft;
+      top = box.top + parent.clientTop - parent.scrollTop;
+      width = parent.clientWidth;
+      height = parent.clientHeight;
+      break;
+    }
+    if (!width || !height) return null;
+    const percent = (v, size) => Math.round(10000 * v / size) / 100;
+    return {color:style.color, background:style.backgroundColor, weight:style.fontWeight,
+      x:percent(rect.left + rect.width/2 - left, width), y:percent(rect.top + rect.height/2 - top, height),
+      width:percent(rect.width,width), height:percent(rect.height,height)};
+  }
   function readObservation(el, kind) {
+    if (kind === 'appearance') {
+      const value = appearance(el);
+      return value ? {value} : {absent:true};
+    }
     if (kind === 'visibility') return {value:isVisible(el)};
     if (!el || disabled(el)) return {absent:true};
     if (kind === 'scroll') return {value:scrollProgress(el)};
@@ -357,6 +385,19 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
       previous.set(key,encoded);
     }
   }
+  let appearanceRequest = 0, appearanceWatches = [];
+  function sampleAppearance() {
+    observeConditions(appearanceWatches);
+    appearanceRequest = requestAnimationFrame(sampleAppearance);
+  }
+  function watchAppearance() {
+    appearanceWatches = live ? watched.filter(item => item.kind === 'appearance') : [];
+    if (appearanceWatches.length && !appearanceRequest) appearanceRequest = requestAnimationFrame(sampleAppearance);
+    if (!appearanceWatches.length && appearanceRequest) {
+      cancelAnimationFrame(appearanceRequest);
+      appearanceRequest = 0;
+    }
+  }
   function captureValue() {
     if (picking?.mode !== 'value') return;
     const el = picking.selector ? find(picking.selector) : document.scrollingElement;
@@ -366,14 +407,14 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     picking.lastValue = value;
     send('sample',{token:picking.token,value});
   }
-  function visibilitySelector(el) {
+  function visibilitySelector(el, preferClass) {
     if (el.id) return path(el);
     for (const attr of ['data-testid', 'data-id', 'name']) {
       if (!el.getAttribute(attr)) continue;
       const selector = el.localName + '[' + attr + '=' + CSS.escape(el.getAttribute(attr)) + ']';
       if (document.querySelectorAll(selector).length === 1) return selector;
     }
-    for (const cls of el.classList) {
+    if (preferClass) for (const cls of el.classList) {
       const selector = el.localName + '.' + CSS.escape(cls);
       if (document.querySelectorAll(selector).length === 1) return selector;
     }
@@ -389,12 +430,12 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     if (picking?.mode === 'target' && e.type === 'click') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const chosen = pickElement(el,picking.panelOnly);
+      const chosen = picking.read === 'appearance' && !picking.panelOnly ? el : pickElement(el,picking.panelOnly);
       if (!chosen) {
         send('missing-panel',{token:picking.token});
         return;
       }
-      send('sample',{token:picking.token,selector:visibilitySelector(chosen),facts:describe(chosen)});
+      send('sample',{token:picking.token,selector:visibilitySelector(chosen,picking.read === 'visibility'),facts:describe(chosen)});
       return;
     }
     if (live && (e.type === 'input' || e.type === 'change')) {
@@ -537,7 +578,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
   addEventListener('resize', referencesChanged);
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
-    if (e.source !== parent || !e.data) return;
+    if (e.source !== parent || e.data?.documentId !== documentId) return;
     if (e.data.pt === 'leave-hover') {
       pointerInside = false;
       if (live) updateHover(new Set());
@@ -545,6 +586,10 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     }
     if (e.data.pt === 'release-pointer') {
       release(e.data.id);
+      return;
+    }
+    if (e.data.pt === 'record-state') {
+      send('recorded-state', {token:e.data.token, value:appearance(find(e.data.selector))});
       return;
     }
     if (e.data.pt === 'locate') {
@@ -602,6 +647,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    watchAppearance();
     motion.live(live);
     if (mediaGeneration !== e.data.mediaGeneration) {
       mediaGeneration = e.data.mediaGeneration;
@@ -610,9 +656,10 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
       if (live && mediaGeneration) {
         const channel = new MessageChannel();
         media = createMedia(channel.port1);
-        parent.postMessage({pt:'stage', type:'media-port', generation:mediaGeneration}, '*', [channel.port2]);
+        parent.postMessage({pt:'stage', type:'media-port', documentId, generation:mediaGeneration}, '*', [channel.port2]);
       }
     }
+    if (e.data.refresh) previousFacts = '';
     references = e.data.references;
     referencesDirty = !starting;
     sampleDirty = !starting;
@@ -647,7 +694,9 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations) {
       attributes: true,
       characterData: true
     });
-    send('ready');
+    send('ready', {pageKey});
+    addEventListener('pagehide', () => send('departing'));
+    addEventListener('pageshow', e => { if (e.persisted) send('ready', {pageKey}); });
     schedule();
     // Fallback pixel snapshots, programmatic inputs and moving note anchors still need polling.
     setInterval(() => {
@@ -723,7 +772,7 @@ function audienceBridge(createMedia, createAnimations) {
   parent.postMessage({ pt: 'mirror-ready' }, '*');
 }
 
-function stageDocument(html, pageUrl, folderBase) {
+function stageDocument(html, pageUrl, folderBase, pageKey = '') {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   if (pageUrl) {
     const base = dom.querySelector('base[href]') || dom.createElement('base');
@@ -741,7 +790,7 @@ function stageDocument(html, pageUrl, folderBase) {
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
     ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
-    ',' + presenterAnimations.toString() +
+    ',' + presenterAnimations.toString() + ',' + JSON.stringify(pageKey).replace(/</g, '\\u003c') +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;

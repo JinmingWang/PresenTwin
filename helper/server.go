@@ -66,6 +66,9 @@ func (s *workspace) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.lifecycle.Unlock()
 			h.Set("Content-Type", "text/html; charset=utf-8")
 			meta := `<head><meta name="presentwin-local" content="` + s.key + `">`
+			if _, err := sourcePicker(r.Context(), "file"); err == nil {
+				meta += `<meta name="presentwin-source-picker" content="native">`
+			}
 			w.Write(bytes.Replace(page, []byte("<head>"), []byte(meta), 1))
 		default:
 			http.NotFound(w, r)
@@ -78,6 +81,10 @@ func (s *workspace) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Header.Get("Origin") != "http://"+s.address || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-PresenTwin-Key")), []byte(s.key)) != 1 {
 		http.Error(w, "Forbidden", 403)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/source/") {
+		s.sourceAPI(w, r)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/preview/") {

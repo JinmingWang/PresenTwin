@@ -18,7 +18,7 @@ function brokenOperation(op, ownerId) {
   if (!facts) return false;
   if (condition.kind === 'legacy-input') return false;
   if (!conditionsFor(target,facts).includes(condition.kind)) return true;
-  if (spec.read === 'hover') return false;
+  if (spec.read === 'hover' || spec.read === 'appearance') return false;
   if (facts.disabled || spec.read === 'scroll' && !facts.scrollable) return true;
   if (facts.readOnly && ['checked','number','text','selection'].includes(spec.read)) return true;
   if (spec.read === 'number') return Number(condition.value)<Number(facts.min) || Number(condition.value)>Number(facts.max);

@@ -36,6 +36,15 @@ function orderNotes(notes) {
   }
   return notes.sort((a,b) => a.number - b.number);
 }
+function orderProjectNotes(notes) {
+  const pages = new Map();
+  for (const note of notes) {
+    const key = note.pageKey || '';
+    if (!pages.has(key)) pages.set(key, []);
+    pages.get(key).push(note);
+  }
+  return [...pages.values()].flatMap(orderNotes);
+}
 function renumberNote(notes, id, destination) {
   validNoteNumber(destination);
   const numbered = notes.map((note,i) => ({...note, number:note.number ?? i + 1}));
@@ -80,6 +89,7 @@ function normalizeNote(note, id) {
   return {
     id,
     text: note.text,
+    ...(typeof note.pageKey === 'string' && note.pageKey ? {pageKey:note.pageKey} : {}),
     ...(note.number == null ? {} : {number: note.number}),
     ...(note.boxSize ? { boxSize: { width: note.boxSize.width, height: note.boxSize.height } } : {}),
     ...(offset ? { boxOffset: { x: offset.x, y: offset.y, fromRight: offset.fromRight, fromBottom: offset.fromBottom } } : {}),
@@ -195,7 +205,7 @@ function projectRecord(data) {
     description: String(data.description || ''),
     file: String(data.file || 'presentation.html'),
     theme: String(data.theme || 'page'),
-    notes: orderNotes(notes),
+    notes: orderProjectNotes(notes),
     favorite: !!data.favorite,
     updated: Date.now()
   };

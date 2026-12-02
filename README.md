@@ -40,7 +40,7 @@ PresenTwin does not generate pages with AI; use your preferred tools to create t
 | --- | --- |
 | ![Presenter window with notes 8 and 9 open beside the dial and the two cancelling waves.](assets/readme/presenter.en.png) | ![Audience window showing the same waves and their flat sum.](assets/readme/audience.en.png) |
 
-The [English showcase](examples/showcase.html) and [Chinese showcase](examples/showcase-zh.html) each contain six interactive scenes. Combine waves, compare two samples with the same mean, adjust a lamp, change a project schedule, explore a walking route, and take a chair apart. Fresh installations include an empty annotation file for each showcase.
+The [English showcase](examples/showcase.html) and [Chinese showcase](examples/showcase-zh.html) each contain six interactive scenes. Combine waves, compare two samples with the same mean, adjust a lamp, change a project schedule, explore a walking route, and take a chair apart. Each showcase includes 23 presenter notes in its own language.
 
 ## Get started
 
@@ -84,7 +84,7 @@ If you open `PresenTwin.html` directly in Chrome or Edge, the browser asks for f
 
 The app reads `settings.json` beside `PresenTwin.html`, then opens `projects.json` in the configured project folder (default `projects/`). Choose **Settings → Project folder** to open another catalog. An empty folder starts an empty library.
 
-Use **Info** to change a card’s title, description, HTML path or URL, and annotation path. HTML paths are relative to the app folder. Annotation paths are relative to the project folder. Notes autosave directly to that JSON file. Pointing to an existing file loads its notes. Entering a new filename copies the current notes there.
+Use **Info** to change a card’s title, description, HTML path or URL, and annotation path. Files inside the app folder use a path beginning with `./`. The desktop system picker shows the full path of an external file or folder entry. Reselect an older browser-linked source to record its full path. Annotation paths are relative to the project folder. Notes autosave directly to that JSON file. Pointing to an existing file loads its notes. Entering a new filename copies the current notes there.
 
 On first open, PresenTwin saves the size of the presenter page with the note list closed. The page, pins, and note boxes scale together in Prepare and Present. To change the size, open **Workspace → Project settings** in Prepare or **Info** in the library. Enter a width and height in pixels, choose **1280 × 720 (16:9)**, or select **Use current window**, then save.
 

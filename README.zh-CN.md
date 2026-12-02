@@ -40,7 +40,7 @@ PresenTwin 本身不提供 AI 网页生成功能；你可以使用自己喜欢�
 | --- | --- |
 | ![演讲者窗口中，两股波相互抵消，波形图和调节旋钮旁展开了第 8、9 条批注。](assets/readme/presenter.zh-CN.png) | ![观众窗口同步显示两股波和变平的合成波。](assets/readme/audience.zh-CN.png) |
 
-[中文示例](examples/showcase-zh.html)和[英文示例](examples/showcase.html)各有六个互动场景。可以叠加波形、比较平均数相同的两组数据、调节台灯、修改项目排期、探索步行路线，还可以拆解一把椅子。首次安装时，两个示例均使用空白批注文件。
+[中文示例](examples/showcase-zh.html)和[英文示例](examples/showcase.html)各有六个互动场景。可以叠加波形、比较平均数相同的两组数据、调节台灯、修改项目排期、探索步行路线，还可以拆解一把椅子。两个示例各附 23 条与演示语言一致的演讲者批注。
 
 ## 快速开始
 
@@ -84,7 +84,7 @@ Windows、macOS 和 Linux 便携安装程序会显示默认安装位置。你可
 
 应用先读取与 `PresenTwin.html` 同目录的 `settings.json`，再从配置的项目文件夹（默认为 `projects/`）读取 `projects.json`。通过**设置 → 项目文件夹**可切换目录。选择空文件夹会创建空文稿库。
 
-在卡片的 **信息**中可修改标题、简介、HTML 路径或网址以及批注路径。HTML 路径相对于应用文件夹，批注路径相对于项目文件夹。批注会自动保存到对应的 JSON 文件。指定已有文件会载入其批注，指定新文件名会把当前批注复制到新文件。
+在卡片的 **信息**中可修改标题、简介、HTML 路径或网址以及批注路径。应用文件夹内的 HTML 路径以 `./` 开头。通过桌面系统选择框添加外部文件或文件夹时，会显示入口文件的完整路径。以前通过浏览器关联的来源可以重新选择一次，以记录完整路径。批注路径相对于项目文件夹。批注会自动保存到对应的 JSON 文件。指定已有文件会载入其批注，指定新文件名会把当前批注复制到新文件。
 
 首次打开项目时，PresenTwin 会保存关闭批注列表后的演示区域尺寸。准备和演示时，页面、标记和批注框按相同比例缩放。要更改尺寸，请在准备界面选择**工作区 → 项目设置**，或在文稿库中选择 **信息**。输入像素宽度和高度，选择 **1280 × 720 (16:9)**，或点击**使用当前窗口**，然后保存。
 
@@ -111,6 +111,6 @@ node scripts/build.mjs --check
 
 ### 构建桌面安装包
 
-构建 HTML 后运行 `python3 packaging/build.py`。构建机需要 Go 1.25+、Python 和 Pillow。构建 Windows 安装程序需要 NSIS 3（`makensis`），构建 Debian 包需要 `dpkg-deb`。工具会编译各平台的本地程序，将安装包写入 `dist/`。使用 `--platform Windows`、`--platform macOS`、`--platform Linux` 或 `--platform Debian` 可单独构建对应平台。安装包从 `packaging/starter/` 读取初始项目目录和空批注文件，并从 `examples/` 复制两个示例网页及其资源。
+构建 HTML 后运行 `python3 packaging/build.py`。构建机需要 Go 1.25+、Python 和 Pillow。构建 Windows 安装程序需要 NSIS 3（`makensis`），构建 Debian 包需要 `dpkg-deb`。工具会编译各平台的本地程序，将安装包写入 `dist/`。使用 `--platform Windows`、`--platform macOS`、`--platform Linux` 或 `--platform Debian` 可单独构建对应平台。安装包从 `packaging/starter/` 读取初始项目目录和配套的教程批注，并从 `examples/` 复制两个示例网页及其资源。
 
 在 Linux 或 macOS 源码目录中运行 `cd helper && go build -o ../build/presentwin .` 即可编译本地程序。回到仓库根目录后，运行 `./build/presentwin --workspace .` 打开文稿库。在 Windows 上将输出文件名设为 `presentwin.exe`。

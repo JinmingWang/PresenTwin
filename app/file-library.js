@@ -96,33 +96,36 @@ function validateCatalog(rows) {
 async function readCatalog(folder = appSettings.projectFolder) {
   return validateCatalog(await readJson(indexPath(folder)));
 }
-function readNotesData(data) {
+function readNotesData(data, pageKey) {
   if (!Array.isArray(data)) throw Error(L('The annotation file must contain a list of notes.', '批注文件必须包含批注列表。'));
   const ids = new Set();
-  return orderNotes(data.map(note => {
+  const rows = pageKey === undefined ? data : data.filter(n => (n?.pageKey || '') === pageKey);
+  return orderProjectNotes(rows.map(note => {
     if (typeof note?.id !== 'string' || !note.id || ids.has(note.id))
       throw Error(L('Each note needs a unique ID in its annotation file.', '批注文件中的每条批注都需要唯一的 ID。'));
     ids.add(note.id);
     return normalizeNote(note, note.id);
   }));
 }
-async function readNotes(row) {
-  return readNotesData(await readJson(notesPath(row)));
+async function readNotes(row, pageKey) {
+  return readNotesData(await readJson(notesPath(row)), pageKey);
 }
 async function refresh() {
   const rows = await readCatalog();
   projects = await Promise.all(rows.map(async row => {
-    const project = {description:'', favorite:false, updated:0, ...row, file:row.source};
+    const project = {description:'', favorite:false, updated:0, ...row, file:displaySource(row)};
     try {
       const path = notesPath(row);
       const file = await (await workspaceFile(path)).getFile();
-      project.notes = readNotesData(await readJson(path, file));
+      const notes = readNotesData(await readJson(path, file));
+      project.noteCount = notes.length;
+      project.unassignedCount = notes.filter(note => !note.pageKey).length;
       project.updated = Math.max(project.updated, file.lastModified);
     }
-    catch (error) { project.notes = []; project.noteError = error.message; }
+    catch (error) { project.noteCount = 0; project.noteError = error.message; }
     return project;
   }));
-  if (selected) selected = projects.find(p => p.id === selected.id);
+
 }
 function requireRow(rows, id) {
   const row = rows.find(item => item.id === id);
@@ -185,10 +188,18 @@ async function updateStoredNotes(project, edit) {
     return notes;
   });
 }
+async function updatePageNotes(project, edit) {
+  const belongs = note => (note.pageKey || '') === project.pageKey;
+  const all = await updateStoredNotes(project, notes => [
+    ...notes.filter(note => !belongs(note)), ...edit(notes.filter(belongs))
+  ]);
+  return all.filter(belongs);
+}
 async function persistNotePatches(project, changes) {
   return updateStoredNotes(project, notes => {
-    for (const [id, patch] of changes) applyNoteChange({notes}, id, patch);
-    return notes;
+    const collection = {notes};
+    for (const [id, patch] of changes) applyNoteChange(collection, id, patch);
+    return collection.notes;
   });
 }
 async function updateSettings(change) {

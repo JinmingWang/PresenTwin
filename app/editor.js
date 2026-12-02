@@ -13,6 +13,7 @@ let editExpanded = new Set();
 function initialNoteState(notes) {
   return new Set(notes.filter(visibleInitially).map(note => note.id));
 }
+let stageDocumentId = '', chapterPreview = null;
 let operationSession = '';
 let mediaGeneration = '';
 const conditionHistory = new Map();
@@ -20,6 +21,8 @@ let pickIndex = -1,
   pinViewport = null;
 function openEditor(project, html, pageUrl, preview) {
   selected = project;
+  chapterPreview = preview;
+  stageDocumentId = '';
   targetNames = new Map();
   live = false;
   stageReady = false;
@@ -39,7 +42,7 @@ function openEditor(project, html, pageUrl, preview) {
   pickIndex = -1;
   app.innerHTML = `<main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
     <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}
-    <button type="button" class="btn" id="project-settings"></button></aside>
+    <button type="button" class="btn" id="project-settings"></button><button type="button" class="btn" id="assign-older" hidden></button></aside>
     <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
     <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
     <div class="editor-guidance"><div id="operation-help" hidden></div></div>
@@ -53,6 +56,8 @@ function openEditor(project, html, pageUrl, preview) {
     endLive();
     await refresh();
     preview?.close();
+    chapterPreview = null;
+    stageDocumentId = '';
     layoutObserver?.disconnect();
     selected = null;
     draft = null;
@@ -71,10 +76,11 @@ function openEditor(project, html, pageUrl, preview) {
   };
   $('#project-settings').onclick = () => {
     $('#editor-settings').hidePopover();
-    editPresentationSize(project);
+    editPresentationSize(selected);
   };
+  $('#assign-older').onclick = guard(assignOlderNotes);
   $('#add').onclick = () =>
-    beginPlace({ id: newId(), text: '', initiallyExpanded: false, operations: [] }, 'new');
+    beginPlace({ id: newId(), ...(selected.pageKey ? {pageKey:selected.pageKey} : {}), text: '', initiallyExpanded: false, operations: [] }, 'new');
   bindLanguageControl(() => {
     $('#editor-settings').hidePopover();
     renderChrome();
@@ -85,10 +91,7 @@ function openEditor(project, html, pageUrl, preview) {
   bindPlacement();
   bindOperationHelp();
   const stage = $('#stage');
-  stage.onload = () => {
-    stageReady = true;
-    configure(true);
-  };
+
   project.presentationSize ??= presenterWindowSize();
   renderChrome();
   fitPresentation();
@@ -119,6 +122,10 @@ function renderChrome() {
     : icon('play') + L('Present', '开始演示');
   $('#add').innerHTML = icon('plus', 15) + L('Add note', '添加批注');
   $('#add').hidden = live;
+  $('#add').disabled = !stageReady;
+  $('#session').disabled = !live && !stageReady;
+  $('#assign-older').hidden = live || !stageReady || !chapterPreview || !selected.unassignedCount;
+  $('#assign-older').textContent = L('Assign older notes to this page', '将旧批注归到当前页');
   const rearrange = $('#rearrange-notes');
   rearrange.textContent = L('Rearrange Note', '整理批注编号');
   rearrange.title = L('Number the notes consecutively in their current order.', '按当前顺序将批注从 1 开始连续编号。');
@@ -176,7 +183,9 @@ function startLive() {
   // DOM, form and scroll changes. Messages from the former frame fail the source check.
   const previousStage = $('#stage');
   const stage = previousStage.cloneNode(false);
-  stage.onload = previousStage.onload;
+  if (chapterPreview && selected.pageKey)
+    stage.src = chapterPreview.base + selected.pageKey.split('/').map(encodeURIComponent).join('/');
+  stageDocumentId = '';
   stageReady = false;
   pins.clear();
   pinViewport = null;
@@ -219,7 +228,89 @@ window.addEventListener('pagehide', () => {
   if (audience && !audience.closed) audience.close();
 });
 function stageMessage(message) {
-  $('#stage')?.contentWindow.postMessage(message, '*');
+  $('#stage')?.contentWindow.postMessage({...message, documentId:stageDocumentId}, '*');
+}
+// The same iframe WindowProxy survives chapter navigation. Bind observations
+// and asynchronous disk reads to the document that requested them.
+function clearChapter() {
+  stageReady = false;
+  if (dialog.open) dialog.close();
+  selected = {...selected, notes:[], pageKey:''};
+  draft = null;
+  activeNote = '';
+  picking = placement = locating = drag = null;
+  pins.clear();
+  targetNames.clear();
+  pinViewport = null;
+  expanded.clear();
+  editExpanded.clear();
+  presenterKeys.clear();
+  conditionHistory.clear();
+  if (live) liveOperations = operationIndex([]);
+  $('#pins').classList.remove('dragging');
+  renderChrome();
+  renderOverlay();
+}
+async function stageArrived(msg) {
+  stageDocumentId = msg.documentId;
+  if (chapterPreview) {
+    clearChapter();
+    const project = selected;
+    await finishNoteWrites();
+    const notes = await readNotes(project, msg.pageKey);
+    if (stageDocumentId !== msg.documentId || selected !== project) return;
+    selected = {...project, notes, pageKey:msg.pageKey};
+    editExpanded = initialNoteState(notes);
+    if (live) {
+      expanded = initialNoteState(notes);
+      liveOperations = operationIndex(notes);
+      operationSession = newId();
+      applyOperations({type:'start'});
+    }
+    if (mediaGeneration) mediaGeneration = newId();
+    lastFrame = null;
+    renderOverlay();
+  }
+  stageReady = true;
+  renderChrome();
+  configure(true);
+}
+
+async function assignOlderNotes() {
+  const project = selected;
+  const legacy = await readNotes(project, '');
+  if (selected !== project || !stageReady || !project.pageKey) return;
+  $('#editor-settings').hidePopover();
+  showDialog(L('Assign older notes to this page', '将旧批注归到当前页'),
+    '<p>' + safe(project.pageKey) + '</p><form>' + legacy.map(n =>
+      '<label class="row"><input type="checkbox" name="older" value="'+safe(n.id)+'"><span>'+
+      safe(n.text || noteLabel(n.number ?? legacy.indexOf(n)+1))+'</span></label>').join('') +
+    '<div class="dialog-actions"><button type="button" class="btn" data-close>'+L('Cancel','取消')+
+    '</button><button class="btn primary">'+L('Assign selected notes','将所选批注归到本页')+'</button></div></form>');
+  dialog.querySelector('form').onsubmit = guard(async e => {
+    e.preventDefault();
+    const ids = new Set(new FormData(e.target).getAll('older'));
+    if (!ids.size || selected !== project) return;
+    await finishNoteWrites();
+    const result = await updateStoredNotes(project, notes => {
+      const here = notes.filter(n => n.pageKey === project.pageKey);
+      let next = here.reduce((max,n,i) => Math.max(max,n.number ?? i+1),0);
+      for (const [i,n] of here.entries()) n.number ??= i+1;
+      for (const n of notes) if (!n.pageKey && ids.has(n.id)) {
+        n.pageKey = project.pageKey;
+        n.number = validNoteNumber(++next);
+      }
+      return orderProjectNotes(notes);
+    });
+    if (selected !== project) return;
+    project.notes = result.filter(n => n.pageKey === project.pageKey);
+    project.unassignedCount = result.filter(n => !n.pageKey).length;
+    editExpanded = initialNoteState(project.notes);
+    dialog.close();
+    renderChrome();
+    renderOverlay();
+    configure(true);
+  });
 }
 let liveOperations;
 function configure(refresh = false) {
@@ -256,20 +347,23 @@ window.addEventListener('message', (e) => {
   }
   if (e.source !== $('#stage')?.contentWindow || e.data?.pt !== 'stage') return;
   const msg = e.data;
+  if (msg.type === 'ready') {
+    if (!msg.documentId || typeof msg.pageKey !== 'string' || (chapterPreview && !htmlName(msg.pageKey))) return;
+    guard(stageArrived)(msg);
+    return;
+  }
+  if (msg.documentId !== stageDocumentId) return;
+  if (msg.type === 'departing' && chapterPreview) {
+    stageDocumentId = '';
+    clearChapter();
+    return;
+  }
+  if (!stageReady) return;
   if (msg.type === 'media-port' && e.ports[0]) {
     if (live && audience && !audience.closed && msg.generation === mediaGeneration)
       audience.postMessage({pt:'media-port', generation:mediaGeneration}, '*', [e.ports[0]]);
     else e.ports[0].close();
     return;
-  }
-  if (msg.type === 'ready') {
-    // Each chapter has a new set of canvas and video elements.
-    if (mediaGeneration && $('#stage').hasAttribute('src')) {
-      mediaGeneration = newId();
-      lastFrame = null;
-    }
-    stageReady = true;
-    configure(true);
   }
   if (msg.type === 'frame' && live && audience && !audience.closed) {
     lastFrame = msg.frame;
@@ -311,6 +405,15 @@ window.addEventListener('message', (e) => {
       row.querySelectorAll('[data-summary]').forEach(el=>{
         el.textContent = summaryOf(note.operations[Number(el.dataset.summary)]);
       });
+    }
+  }
+  if (msg.type === 'recorded-state' && picking?.mode === 'appearance' && picking.token === msg.token && draft && !live) {
+    if (validAppearance(msg.value)) {
+      picking.sample = {value:msg.value};
+      finishCapture();
+    } else {
+      cancelPick();
+      tell(L('Make the selected element visible before recording.', '请先让选定元素显示，再记录状态。'));
     }
   }
   if (msg.type === 'sample' && picking && picking.token === msg.token && draft && !live) {
@@ -368,6 +471,7 @@ function applyOperations(event) {
       const wasTrue = conditionHistory.get(op);
       conditionHistory.set(op,truth);
       if (op.action !== 'follow' && (!truth || cause.initial)) continue;
+      if (read === 'appearance' && wasTrue && op.action !== 'follow') continue;
       if (op.action === 'alter' && wasTrue && !['click','note'].includes(read)) continue;
       const open = op.action === 'follow' ? truth : op.action === 'alter' ? !expanded.has(note.id) : op.action === 'expand';
       results.set(note.id,open);

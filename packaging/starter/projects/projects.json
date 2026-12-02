@@ -4,13 +4,21 @@
     "title": "Beyond the Slide",
     "description": "Explore six interactive scenes, from wave interference in the classroom to a chair in the design studio.",
     "source": "examples/showcase.html",
-    "annotationPath": "annotations/showcase.json"
+    "annotationPath": "annotations/showcase.json",
+    "presentationSize": {
+      "width": 1948,
+      "height": 870
+    }
   },
   {
     "id": "showcase-zh",
     "title": "让演示动起来",
     "description": "体验六个网页互动场景，从课堂上的波形叠加，到设计工作室里的座椅拆解。",
     "source": "examples/showcase-zh.html",
-    "annotationPath": "annotations/showcase-zh.json"
+    "annotationPath": "annotations/showcase-zh.json",
+    "presentationSize": {
+      "width": 1948,
+      "height": 870
+    }
   }
 ]

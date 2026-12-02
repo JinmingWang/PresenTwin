@@ -29,11 +29,28 @@ async function sourceLocation(source, handle) {
     const path = source.kind === 'folder' ? [...parts, source.entry] : parts;
     return {source:path.join('/'), assetRoot:source.kind === 'folder' ? parts.join('/') : undefined, external:null};
   }
-  const key = newId();
-  if (handle) await handleSetting('source:' + key, handle);
-  return {source:source.kind === 'folder' ? source.name + '/' + source.entry : source.name,
-    external:{key, kind:source.kind, entry:source.entry}};
+  const native = handle instanceof LocalEntry && handle.source;
+  const key = native ? native.key : newId();
+  if (!native && handle) await handleSetting('source:' + key, handle);
+  const external = {key, kind:source.kind, entry:source.entry};
+  if (native) external.nativePath = native.path;
+  return {source:source.kind === 'folder' ? source.name + '/' + source.entry : source.name, external};
 }
+// Keep the catalog locator portable. Native selections also carry the full
+// path returned by the OS. Browser handles only expose names under their root.
+function displaySource(project) {
+  const ref = project.external;
+  if (ref?.nativePath) {
+    if (ref.kind === 'file') return ref.nativePath;
+    const sep = /^(?:[a-z]:\\|\\\\)/i.test(ref.nativePath) ? '\\' : '/';
+    const prefix = ref.nativePath.endsWith(sep) ? ref.nativePath : ref.nativePath + sep;
+    return prefix + ref.entry.split('/').join(sep);
+  }
+  if (ref) return project.source;
+  if (/^https?:\/\//i.test(project.source)) return project.source;
+  return './' + project.source.replace(/^\.\//, '');
+}
+
 function redirectsToLocalPage(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const refresh = doc.querySelector('meta[http-equiv="refresh" i]')?.content || '';
@@ -72,8 +89,10 @@ async function loadProjectPage(project, signal, opening = false) {
     }, entry, project.assetRoot !== undefined, opening, !root);
   }
   const ref = project.external;
-  const handle = await handleSetting('source:' + ref.key);
-  if (!handle || (await handle.queryPermission({mode:'read'}) !== 'granted' &&
+  const handle = ref.nativePath
+    ? new LocalEntry('', ref.kind === 'folder' ? 'directory' : 'file', {key:ref.key, name:project.source.split('/')[0]})
+    : await handleSetting('source:' + ref.key);
+  if (!handle || (!ref.nativePath && await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
     throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
   if (ref.kind === 'folder') return folderPage(handle, path => folderFile(handle, path), ref.entry, true, opening);
@@ -86,21 +105,21 @@ async function loadProjectPage(project, signal, opening = false) {
 }
 async function openProject(project) {
   const controller = new AbortController();
-  showDialog(L('Opening presentation', '正在打开演示'), '<p>' + safe(project.source) + '</p>');
+  showDialog(L('Opening presentation', '正在打开演示'), '<p>' + safe(displaySource(project)) + '</p>');
   const heading = dialog.firstElementChild;
   const abort = () => controller.abort();
   dialog.addEventListener('close', abort, {once:true});
   let preview;
   try {
-    const notes = await readNotes(project);
     const page = await loadProjectPage(project, controller.signal, true);
     preview = page.preview;
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.presentationSize = await savePresentationSize(project.id);
     if (!dialog.open || dialog.firstElementChild !== heading) return;
-    project.notes = notes;
+    const notes = preview ? [] : await readNotes(project, '');
+    if (!dialog.open || dialog.firstElementChild !== heading) return;
     dialog.close();
-    openEditor(project, page.html, page.url, preview);
+    openEditor({...project, notes, pageKey:''}, page.html, page.url, preview);
     preview = null;
   } catch (error) {
     if (dialog.open && dialog.firstElementChild === heading) throw error;
