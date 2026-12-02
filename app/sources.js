@@ -34,7 +34,28 @@ async function sourceLocation(source, handle) {
   return {source:source.kind === 'folder' ? source.name + '/' + source.entry : source.name,
     external:{key, kind:source.kind, entry:source.entry}};
 }
-async function loadProjectPage(project, signal) {
+function redirectsToLocalPage(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const refresh = doc.querySelector('meta[http-equiv="refresh" i]')?.content || '';
+  const target = refresh.match(/^[\d.]+\s*;\s*(?:url\s*=\s*)?(.+)$/i)?.[1].trim().replace(/^['"]|['"]$/g, '');
+  return !!target && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target);
+}
+async function folderPage(directory, readFile, entry, explicitFolder, opening, isAppRoot = false) {
+  const file = await readFile(entry);
+  if (!file) throw Error(L('The entry page is missing.', '找不到入口页面。'));
+  const metadata = pageMetadata(await file.text(), entry.split('/').pop());
+  const redirect = redirectsToLocalPage(metadata.html);
+  if (redirect || (launcherKey && !isAppRoot && explicitFolder && (await folderEntries(directory)).length > 1)) {
+    if (isAppRoot) throw Error(L('Choose the presentation’s own source folder.', '请选择演示文稿自己的来源文件夹。'));
+    if (!opening) return metadata;
+    if (!launcherKey) throw Error(L(
+      'Open the installed PresenTwin app to present a multi-page source folder.',
+      '请使用已安装的 PresenTwin 打开包含多个网页的来源文件夹。'));
+    return {...metadata, preview:await openFolderPreview(readFile, entry)};
+  }
+  return importFolder(readFile, entry);
+}
+async function loadProjectPage(project, signal, opening = false) {
   if (/^https?:\/\//i.test(project.source)) return readWebPage({url:project.source}, signal);
   if (!project.external) {
     const parts = relativePath(project.source).split('/');
@@ -42,20 +63,26 @@ async function loadProjectPage(project, signal) {
     if (root && !project.source.startsWith(relativePath(root) + '/'))
       throw Error(L('The entry page must be inside the source folder.', '入口页面必须位于来源文件夹内。'));
     const entry = root ? project.source.slice(root.length + 1) : project.source;
-    const privateFiles = new Set(['settings.json', indexPath(), ...projects.map(row => notesPath(row))].map(path => path.toLowerCase()));
-    return importFolder(path => {
+    const privateFiles = new Set(['PresenTwin.html', 'settings.json', indexPath(), ...projects.map(row => notesPath(row))].map(path => path.toLowerCase()));
+    let directory = appFolder;
+    for (const part of root.split('/').filter(Boolean)) directory = await directory.getDirectoryHandle(part);
+    return folderPage(directory, path => {
       const fullPath = root ? root + '/' + path : path;
       return privateFiles.has(fullPath.toLowerCase()) ? null : folderFile(appFolder, fullPath);
-    }, entry);
+    }, entry, project.assetRoot !== undefined, opening, !root);
   }
   const ref = project.external;
   const handle = await handleSetting('source:' + ref.key);
   if (!handle || (await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
     throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
-  if (ref.kind === 'folder') return importFolder(path => folderFile(handle, path), ref.entry);
+  if (ref.kind === 'folder') return folderPage(handle, path => folderFile(handle, path), ref.entry, true, opening);
   const file = await handle.getFile();
-  return pageMetadata(await file.text(), file.name);
+  const page = pageMetadata(await file.text(), file.name);
+  if (redirectsToLocalPage(page.html)) throw Error(L(
+    'This HTML file opens another local page. Use Choose source folder and select the folder containing the entry page and its chapters.',
+    '此 HTML 文件会打开另一个本地网页。请使用“选择来源文件夹”，选择包含入口页面及其章节的文件夹。'));
+  return page;
 }
 async function openProject(project) {
   const controller = new AbortController();
@@ -63,17 +90,22 @@ async function openProject(project) {
   const heading = dialog.firstElementChild;
   const abort = () => controller.abort();
   dialog.addEventListener('close', abort, {once:true});
+  let preview;
   try {
-    const [page, notes] = await Promise.all([loadProjectPage(project, controller.signal), readNotes(project)]);
+    const notes = await readNotes(project);
+    const page = await loadProjectPage(project, controller.signal, true);
+    preview = page.preview;
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.presentationSize = await savePresentationSize(project.id);
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.notes = notes;
     dialog.close();
-    openEditor(project, page.html, page.url);
+    openEditor(project, page.html, page.url, preview);
+    preview = null;
   } catch (error) {
     if (dialog.open && dialog.firstElementChild === heading) throw error;
   } finally {
+    preview?.close();
     dialog.removeEventListener('close', abort);
   }
 }

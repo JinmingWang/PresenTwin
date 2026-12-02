@@ -18,7 +18,7 @@ let mediaGeneration = '';
 const conditionHistory = new Map();
 let pickIndex = -1,
   pinViewport = null;
-function openEditor(project, html, pageUrl) {
+function openEditor(project, html, pageUrl, preview) {
   selected = project;
   targetNames = new Map();
   live = false;
@@ -52,6 +52,7 @@ function openEditor(project, html, pageUrl) {
     await finishNoteWrites();
     endLive();
     await refresh();
+    preview?.close();
     layoutObserver?.disconnect();
     selected = null;
     draft = null;
@@ -91,7 +92,8 @@ function openEditor(project, html, pageUrl) {
   project.presentationSize ??= presenterWindowSize();
   renderChrome();
   fitPresentation();
-  stage.srcdoc = stageDocument(html, pageUrl);
+  if (preview) stage.src = preview.url;
+  else stage.srcdoc = stageDocument(html, pageUrl);
   layoutObserver?.disconnect();
   layoutObserver = new ResizeObserver(fitPresentation);
   layoutObserver.observe($('.stage-box'));
@@ -261,6 +263,11 @@ window.addEventListener('message', (e) => {
     return;
   }
   if (msg.type === 'ready') {
+    // Each chapter has a new set of canvas and video elements.
+    if (mediaGeneration && $('#stage').hasAttribute('src')) {
+      mediaGeneration = newId();
+      lastFrame = null;
+    }
     stageReady = true;
     configure(true);
   }

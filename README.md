@@ -53,7 +53,7 @@ Choose the installer for your desktop. The Windows, macOS, and portable Linux in
 | Debian or Ubuntu | Open `PresenTwin-Linux.deb` (x64) or `PresenTwin-Linux-arm64.deb` (ARM64) in your software installer and choose **Install**. | Applications menu |
 | Other Linux desktops | Extract `PresenTwin-Linux.tar.gz` and open **Install PresenTwin.desktop**. The archive also includes `Install PresenTwin.sh`. | Applications menu or Desktop shortcut |
 
-The standalone installers install for your user. The Debian package registers a system-wide menu entry and creates a library for each user on first launch. Reinstalling updates the program and preserves your project catalog, annotations, and settings. Unsigned builds may trigger an operating-system approval on first open.
+The Windows, macOS, and portable Linux installers show the default installation folder. Accept it or choose another writable folder. On Debian and Ubuntu, the package manager installs the system files and each user chooses their installation folder on first launch. Reinstalling into the same folder preserves the project catalog, annotations, and settings. Unsigned builds may trigger an operating-system approval on first open.
 
 1. Open **PresenTwin**. Its two example projects are ready to present.
 2. On the **Beyond the Slide** card, choose **Prepare**. In the editor, click **Present** and allow the audience pop-up. Place the windows side by side, or share the audience window.
@@ -78,7 +78,7 @@ Try asking students to predict a graph before moving a slider, explaining assump
 
 ## Keep and move your work
 
-The installed app keeps `settings.json`, `PresenTwin.html`, and the library together in your user data directory. That directory is `%LOCALAPPDATA%\PresenTwin` on Windows, `~/Library/Application Support/PresenTwin` on macOS, and `$XDG_DATA_HOME/PresenTwin` (normally `~/.local/share/PresenTwin`) on Linux. A fresh installation starts with its own library. To use a previous portable library, copy its settings, project folder, and local source pages into this directory, preserving their relative paths.
+The installed app keeps `settings.json`, `PresenTwin.html`, and the library together in the folder you choose during setup. The suggested folder is `%LOCALAPPDATA%\PresenTwin` on Windows, `~/Library/Application Support/PresenTwin` on macOS, and `$XDG_DATA_HOME/PresenTwin` (normally `~/.local/share/PresenTwin`) on Linux. A fresh installation starts with its own library. To use a previous portable library, copy its settings, project folder, and local source pages into this directory, preserving their relative paths.
 
 If you open `PresenTwin.html` directly in Chrome or Edge, the browser asks for folder access. The local launcher handles file access itself.
 
@@ -94,7 +94,7 @@ PresenTwin reads the current source each time you open a project. If a file move
 
 ## Page compatibility
 
-Standalone pages using HTML, CSS, JavaScript, and SVG are a good fit. Folder import includes local assets referenced by HTML or CSS; bundle module dependencies and runtime requests first. Public URLs require a connection and cross-origin read permission (CORS); requests do not include login credentials.
+Standalone pages using HTML, CSS, JavaScript, and SVG are a good fit. In the desktop app, use **Choose source folder** for a multi-page talk and select its top-level entry. Chapters can navigate with relative links or JavaScript and load assets from the selected folder. For a single HTML page, folder import embeds assets referenced in the HTML and CSS. Bundle other runtime dependencies for that mode. Public URLs require a connection and cross-origin read permission (CORS); requests do not include login credentials.
 
 The presenter page runs in an isolated frame. PresenTwin copies visible document content and control values to the audience view, removes active content from the copy, and scales it to the display. Some content, including embedded sites, page storage, shadow DOM, audio, and protected media, needs presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Playback depends on the device and display. Browsers without the required capture APIs use periodic snapshots. CSS animation timing can vary between displays. See **Field guide → Page compatibility** in the app for details.
 

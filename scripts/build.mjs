@@ -12,6 +12,7 @@ const modules = [
   'icons',
   'import',
   'launcher',
+  'folder-preview',
   'sources',
   'file-library',
   'legacy-library',

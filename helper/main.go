@@ -25,6 +25,7 @@ import (
 type workspace struct {
 	root                   *os.Root
 	address, identity, key string
+	previews               sync.Map
 	writes                 sync.Mutex
 	lifecycle              sync.Mutex
 	sessions               int

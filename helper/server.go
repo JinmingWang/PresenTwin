@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -77,6 +78,10 @@ func (s *workspace) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Header.Get("Origin") != "http://"+s.address || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-PresenTwin-Key")), []byte(s.key)) != 1 {
 		http.Error(w, "Forbidden", 403)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/preview/") {
+		s.previewAPI(w, r)
 		return
 	}
 	var req struct {

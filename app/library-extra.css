@@ -38,5 +38,28 @@
 }
 .folder-settings { max-width: 36rem; }
 .folder-settings .btn { margin-top: 8px; }
+.workspace-picker { width: min(36rem, calc(100% - 24px)); }
+.picker-location, .picker-footer, .picker-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.picker-location { justify-content: space-between; margin: 16px 0 8px; }
+.picker-location label { min-width: 0; overflow-wrap: anywhere; font: .9rem/1.4 var(--mono); }
+.picker-location .btn { flex-shrink: 0; }
+#workspace-entries {
+  display: block;
+  width: 100%;
+  background: #fff;
+  border: 1px solid #adb7a5;
+}
+#workspace-entries option { padding: 3px 8px; }
+.picker-footer { flex-wrap: wrap; margin-top: 16px; }
+.picker-confirm { margin-left: auto; }
+@media (max-width: 540px) {
+  .picker-footer { align-items: stretch; flex-direction: column; }
+  .picker-confirm { margin-left: 0; align-items: stretch; }
+  .picker-confirm .btn { flex: 1; padding-inline: 8px; }
+}
 .workspace-connect { max-width: 36rem; margin: 12vh auto; padding: 24px; }
 .workspace-connect p { margin: 14px 0; }

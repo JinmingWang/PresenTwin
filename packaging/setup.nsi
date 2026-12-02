@@ -8,9 +8,12 @@ VIAddVersionKey "FileDescription" "PresenTwin installer"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 JinmingWang"
 OutFile "${OUTPUT}"
+InstallDir "$LOCALAPPDATA\PresenTwin"
+InstallDirRegKey HKCU "Software\PresenTwin" "InstallDir"
 Icon "payload/assets/PresenTwin.ico"
 AutoCloseWindow true
 ShowInstDetails nevershow
+Page directory
 Page instfiles
 SetCompressor /SOLID lzma
 !include "LogicLib.nsh"
@@ -18,7 +21,6 @@ SetCompressor /SOLID lzma
 
 Section
     SetShellVarContext current
-    StrCpy $INSTDIR "$LOCALAPPDATA\PresenTwin"
     ; A versioned executable permits an upgrade while a presentation is open.
     SetOutPath "$INSTDIR\.helpers"
     SetOverwrite off
@@ -48,5 +50,6 @@ Section
 shortcuts:
     CreateShortCut "$SMPROGRAMS\PresenTwin.lnk" "$2" '--workspace "$INSTDIR"' "$INSTDIR\assets\PresenTwin.ico"
     CreateShortCut "$DESKTOP\PresenTwin.lnk" "$2" '--workspace "$INSTDIR"' "$INSTDIR\assets\PresenTwin.ico"
+    WriteRegStr HKCU "Software\PresenTwin" "InstallDir" "$INSTDIR"
     Exec '"$2" --workspace "$INSTDIR"'
 SectionEnd

@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = {"Windows": "windows", "macOS": "darwin", "Linux": "linux", "Debian": "linux"}
 ARCHES = {"x64": "amd64", "arm64": "arm64"}
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 
 
 def executable(path, text):
@@ -81,7 +81,7 @@ def debian(output, arch, build, go_root):
         control.write_text(
             f"Package: presentwin\nVersion: {VERSION}\nArchitecture: {ARCHES[arch]}\nSection: misc\nPriority: optional\n"
             "Maintainer: PresenTwin project <JinmingWang@users.noreply.github.com>\n"
-            "Depends: xdg-utils\nHomepage: https://github.com/JinmingWang/PresenTwin\n"
+            "Depends: xdg-utils\nRecommends: zenity | kdialog\nHomepage: https://github.com/JinmingWang/PresenTwin\n"
             "Description: Present interactive web pages with private annotations\n", encoding="utf-8")
         for path in tree.rglob("*"):
             path.chmod(0o755 if path.is_dir() or path.name in ("presentwin", "install.sh") else 0o644)
@@ -92,9 +92,11 @@ def debian(output, arch, build, go_root):
 def mac_package(stage, package, resources, output):
     info = dict(CFBundleIdentifier="io.github.jinmingwang.PresenTwin", CFBundleName="PresenTwin",
                 CFBundlePackageType="APPL", CFBundleExecutable="PresenTwin", CFBundleIconFile="PresenTwin.icns",
-                CFBundleVersion="3", CFBundleShortVersionString=VERSION, LSUIElement=True)
+                CFBundleVersion="4", CFBundleShortVersionString=VERSION, LSUIElement=True)
     (resources / "Launch.plist").write_bytes(plistlib.dumps(info))
-    executable(resources / "Launch", '#!/bin/sh\nexec "$HOME/Library/Application Support/PresenTwin/presentwin"\n')
+    executable(resources / "Launch", '#!/bin/sh\nset -eu\n'
+               'IFS= read -r root < "$(dirname "$0")/../Resources/install-location"\n'
+               'exec "$root/presentwin" --workspace "$root"\n')
     info.update(CFBundleIdentifier=info["CFBundleIdentifier"] + ".setup",
                 CFBundleName="Install PresenTwin", CFBundleExecutable="Install")
     (package / "Contents/Info.plist").write_bytes(plistlib.dumps(info))

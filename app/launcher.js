@@ -42,9 +42,13 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
   const picker = document.createElement('dialog');
   const title = kind === 'file' ? L('Choose HTML file', '选择 HTML 文件') : L('Choose folder', '选择文件夹');
   picker.setAttribute('aria-label', title);
-  picker.innerHTML = `<h2>${title}</h2><label class="field"><span></span><select size="8"></select></label>
-    <div class="dialog-actions"><button class="btn" data-up>${L('Up one folder','上一级')}</button>
-    <button class="btn" data-cancel>${L('Cancel','取消')}</button><button class="btn primary" data-pick></button></div>`;
+  picker.className = 'workspace-picker';
+  picker.innerHTML = `<h2>${title}</h2>
+    <div class="picker-location"><label for="workspace-entries"></label>
+    <button class="btn" data-up>${L('Up one folder','上一级')}</button></div>
+    <select id="workspace-entries" size="8"></select>
+    <div class="picker-footer"><div class="picker-confirm">
+    <button class="btn" data-cancel>${L('Cancel','取消')}</button><button class="btn primary" data-pick></button></div></div>`;
   document.body.append(picker);
   const select = $('select',picker), pick = $('[data-pick]',picker);
   let folder = appFolder, choice, entries;
@@ -64,7 +68,7 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
     select.replaceChildren(...entries.map(entry => new Option(entry ? entry.name + (entry.kind === 'directory' ? '/' : '')
       : L('This folder','当前文件夹'))));
     select.selectedIndex = entries.length ? 0 : -1;
-    $('label span',picker).textContent = './' + folder.path;
+    $('label',picker).textContent = './' + folder.path;
     $('[data-up]',picker).disabled = !folder.path;
     update();
   }
@@ -88,7 +92,7 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
       button.className = 'btn';
       button.textContent = L('Browse outside app folder…','浏览应用文件夹外的来源…');
       button.onclick = () => { external = nativePicker(); picker.close(); };
-      picker.append(button);
+      $('.picker-footer',picker).prepend(button);
     }
     const closed = new Promise(resolve => picker.addEventListener('close',resolve,{once:true}));
     picker.showModal();

@@ -53,7 +53,7 @@ PresenTwin 本身不提供 AI 网页生成功能；你可以使用自己喜欢�
 | Debian 或 Ubuntu | 使用系统软件安装器打开 `PresenTwin-Linux.deb`（x64）或 `PresenTwin-Linux-arm64.deb`（ARM64），点击**安装**。 | 应用菜单 |
 | 其他 Linux 桌面系统 | 解压 `PresenTwin-Linux.tar.gz`，打开 **Install PresenTwin.desktop**。压缩包内也提供 `Install PresenTwin.sh`。 | 应用菜单或桌面快捷方式 |
 
-独立安装包将应用安装在当前用户的目录中。Debian 安装包会添加系统级菜单入口，并在用户首次启动时创建个人文稿库。重新安装会更新程序，保留项目目录、批注和设置。首次打开未签名的安装包时，操作系统可能要求确认。
+Windows、macOS 和 Linux 便携安装程序会显示默认安装位置。你可以直接使用该位置，也可以选择其他可写文件夹。在 Debian 和 Ubuntu 上，软件包管理器负责安装系统文件，每位用户在首次启动时选择自己的安装文件夹。重新安装到同一文件夹会保留项目目录、批注和设置。首次打开未签名的安装包时，操作系统可能要求确认。
 
 1. 打开 **PresenTwin**，即可看到两个示例项目。
 2. 在文稿库找到**让演示动起来**，点击**准备**。进入编辑器后，点击**开始演示**并允许浏览器打开观众窗口。可以先把两个窗口并排放置，正式演示时投影或共享观众窗口。
@@ -78,7 +78,7 @@ PresenTwin 本身不提供 AI 网页生成功能；你可以使用自己喜欢�
 
 ## 保存与迁移
 
-安装后，`settings.json`、`PresenTwin.html` 和文稿库都保存在当前用户的数据目录下。Windows 使用 `%LOCALAPPDATA%\PresenTwin`，macOS 使用 `~/Library/Application Support/PresenTwin`，Linux 使用 `$XDG_DATA_HOME/PresenTwin`（通常为 `~/.local/share/PresenTwin`）。首次安装会创建独立文稿库。要沿用便携版文稿库，请把原有设置、项目文件夹和本地网页复制到此目录，并保留原有相对路径。
+安装后，`settings.json`、`PresenTwin.html` 和文稿库都保存在安装时选定的文件夹内。默认位置如下。Windows 使用 `%LOCALAPPDATA%\PresenTwin`，macOS 使用 `~/Library/Application Support/PresenTwin`，Linux 使用 `$XDG_DATA_HOME/PresenTwin`（通常为 `~/.local/share/PresenTwin`）。首次安装会创建独立文稿库。要沿用便携版文稿库，请把原有设置、项目文件夹和本地网页复制到此目录，并保留原有相对路径。
 
 直接在 Chrome 或 Edge 中打开 `PresenTwin.html` 时，浏览器会请求文件夹访问权限。使用本地启动器即可直接打开文稿库。
 
@@ -94,7 +94,7 @@ PresenTwin 本身不提供 AI 网页生成功能；你可以使用自己喜欢�
 
 ## 页面兼容性
 
-使用 HTML、CSS、JavaScript 和 SVG 编写的独立页面适合演示。导入文件夹时会读取 HTML 或 CSS 引用的本地资源；模块依赖和运行时请求的资源需要提前打包。公开网址需要联网，且网站须允许跨域读取（CORS）；应用获取页面时不会携带登录凭据。
+使用 HTML、CSS、JavaScript 和 SVG 编写的独立页面适合演示。对于多页演示，请在桌面应用中点击**选择来源文件夹**，并指定顶层入口文件。章节可通过相对链接或 JavaScript 跳转，并可按需加载所选文件夹内的资源。对于只有一个 HTML 页面的演示，应用会嵌入 HTML 和 CSS 引用的资源，其他运行时依赖需要提前打包。公开网址需要联网，且网站须允许跨域读取（CORS）；应用获取页面时不会携带登录凭据。
 
 演讲者页面在隔离框架中运行。PresenTwin 将可见文档内容和控件值复制到观众视图，移除副本中的可执行内容，并按屏幕尺寸缩放。嵌入网站、页面存储、Shadow DOM、音频和受保护的媒体等内容需要针对演示进行专门适配。对于可读取的画布动画和视频，应用会将新画面直接发送到观众窗口。播放流畅度取决于设备和显示器。如果浏览器缺少所需的捕获功能，应用会定时发送快照。CSS 动画在不同窗口中的播放进度可能有所差异。详情见应用内的**使用指南 → 页面兼容性**。
 

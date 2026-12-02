@@ -23,5 +23,22 @@
     },
     "updated": 1795874414052,
     "favorite": false
+  },
+  {
+    "id": "5488fed41be202e35e2bc84dcaf0f137",
+    "title": "temp",
+    "description": "temp",
+    "source": "presentation_v2/index.html",
+    "external": {
+      "key": "e8041ef92238c1b78b9e2ee3f1fc07d2",
+      "kind": "folder",
+      "entry": "index.html"
+    },
+    "annotationPath": "annotations/5488fed41be202e35e2bc84dcaf0f137.json",
+    "updated": 1796178203453,
+    "presentationSize": {
+      "width": 1739,
+      "height": 730
+    }
   }
 ]

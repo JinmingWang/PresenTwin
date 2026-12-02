@@ -1,5 +1,6 @@
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia) {
+function presenterBridge(pageUrl, createMedia, folderBase) {
+  if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
     targets = [],
@@ -396,6 +397,8 @@ function presenterBridge(pageUrl, createMedia) {
         try {
           document.getElementById(decodeURIComponent(link.hash.slice(1)))?.scrollIntoView();
         } catch {}
+      } else if (folderBase && link.href.startsWith(folderBase) && !link.hasAttribute('download')) {
+        link.target = '_self';
       } else {
         e.preventDefault();
         send('link');
@@ -705,7 +708,7 @@ function audienceBridge(createMedia) {
   parent.postMessage({ pt: 'mirror-ready' }, '*');
 }
 
-function stageDocument(html, pageUrl) {
+function stageDocument(html, pageUrl, folderBase) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   if (pageUrl) {
     const base = dom.querySelector('base[href]') || dom.createElement('base');
@@ -722,7 +725,7 @@ function stageDocument(html, pageUrl) {
     presenterBridge.toString() +
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
-    ',' + presenterMedia.toString() +
+    ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;

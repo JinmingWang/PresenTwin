@@ -921,6 +921,29 @@ label.field {
 }
 .folder-settings { max-width: 36rem; }
 .folder-settings .btn { margin-top: 8px; }
+.workspace-picker { width: min(36rem, calc(100% - 24px)); }
+.picker-location, .picker-footer, .picker-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.picker-location { justify-content: space-between; margin: 16px 0 8px; }
+.picker-location label { min-width: 0; overflow-wrap: anywhere; font: .9rem/1.4 var(--mono); }
+.picker-location .btn { flex-shrink: 0; }
+#workspace-entries {
+  display: block;
+  width: 100%;
+  background: #fff;
+  border: 1px solid #adb7a5;
+}
+#workspace-entries option { padding: 3px 8px; }
+.picker-footer { flex-wrap: wrap; margin-top: 16px; }
+.picker-confirm { margin-left: auto; }
+@media (max-width: 540px) {
+  .picker-footer { align-items: stretch; flex-direction: column; }
+  .picker-confirm { margin-left: 0; align-items: stretch; }
+  .picker-confirm .btn { flex: 1; padding-inline: 8px; }
+}
 .workspace-connect { max-width: 36rem; margin: 12vh auto; padding: 24px; }
 .workspace-connect p { margin: 14px 0; }
 
@@ -2419,9 +2442,13 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
   const picker = document.createElement('dialog');
   const title = kind === 'file' ? L('Choose HTML file', '选择 HTML 文件') : L('Choose folder', '选择文件夹');
   picker.setAttribute('aria-label', title);
-  picker.innerHTML = `<h2>${title}</h2><label class="field"><span></span><select size="8"></select></label>
-    <div class="dialog-actions"><button class="btn" data-up>${L('Up one folder','上一级')}</button>
-    <button class="btn" data-cancel>${L('Cancel','取消')}</button><button class="btn primary" data-pick></button></div>`;
+  picker.className = 'workspace-picker';
+  picker.innerHTML = `<h2>${title}</h2>
+    <div class="picker-location"><label for="workspace-entries"></label>
+    <button class="btn" data-up>${L('Up one folder','上一级')}</button></div>
+    <select id="workspace-entries" size="8"></select>
+    <div class="picker-footer"><div class="picker-confirm">
+    <button class="btn" data-cancel>${L('Cancel','取消')}</button><button class="btn primary" data-pick></button></div></div>`;
   document.body.append(picker);
   const select = $('select',picker), pick = $('[data-pick]',picker);
   let folder = appFolder, choice, entries;
@@ -2441,7 +2468,7 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
     select.replaceChildren(...entries.map(entry => new Option(entry ? entry.name + (entry.kind === 'directory' ? '/' : '')
       : L('This folder','当前文件夹'))));
     select.selectedIndex = entries.length ? 0 : -1;
-    $('label span',picker).textContent = './' + folder.path;
+    $('label',picker).textContent = './' + folder.path;
     $('[data-up]',picker).disabled = !folder.path;
     update();
   }
@@ -2465,7 +2492,7 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
       button.className = 'btn';
       button.textContent = L('Browse outside app folder…','浏览应用文件夹外的来源…');
       button.onclick = () => { external = nativePicker(); picker.close(); };
-      picker.append(button);
+      $('.picker-footer',picker).prepend(button);
     }
     const closed = new Promise(resolve => picker.addEventListener('close',resolve,{once:true}));
     picker.showModal();
@@ -2474,6 +2501,60 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
     if (!choice) throw new DOMException('Cancelled','AbortError');
     return choice;
   } finally { picker.remove(); }
+}
+
+// Only the editor holds the selected folder and the launcher's management key.
+// The sandboxed page and its audience copy receive a separate read-only URL.
+async function openFolderPreview(readFile, entry) {
+  const controller = new AbortController();
+  const headers = {'X-PresenTwin-Key':launcherKey};
+  const opened = await fetch('/preview/open', {method:'POST', headers});
+  if (!opened.ok) throw Error(L(
+    'Could not start the folder preview. Close PresenTwin and relaunch it with the updated desktop helper.',
+    '无法打开文件夹预览。请关闭 PresenTwin，再使用更新后的桌面启动器重新打开。'));
+  const {id, base} = await opened.json();
+  const endpoint = action => '/preview/' + action + '?id=' + encodeURIComponent(id);
+  async function reply(job) {
+    let body;
+    try {
+      const file = await readFile(job.path);
+      if (file) {
+        const mime = file.type || 'application/octet-stream';
+        if (htmlName(job.path)) {
+          body = new Blob([stageDocument(await file.text(), null, base)], {type:'text/html;charset=utf-8'});
+        } else if (/\.m?js$/i.test(job.path)) {
+          body = file.slice(0, file.size, 'text/javascript');
+        } else if (/\.css$/i.test(job.path)) {
+          body = file.slice(0, file.size, 'text/css');
+        } else body = file.slice(0, file.size, mime);
+      }
+    } finally {
+      if (!controller.signal.aborted)
+        await fetch(endpoint('reply') + '&job=' + encodeURIComponent(job.id) + (body ? '' : '&missing=1'),
+          {method:'POST', headers, body, signal:controller.signal});
+    }
+  }
+  async function listen() {
+    while (!controller.signal.aborted) {
+      try {
+        const response = await fetch(endpoint('next'), {method:'POST', headers, signal:controller.signal});
+        if (response.status === 404) return;
+        if (!response.ok) throw Error('Folder preview unavailable');
+        if (response.status !== 204) reply(await response.json()).catch(() => {});
+      } catch {
+        if (!controller.signal.aborted) await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
+  }
+  function close() {
+    if (controller.signal.aborted) return;
+    controller.abort();
+    window.removeEventListener('pagehide', close);
+    fetch(endpoint('close'), {method:'POST', headers, keepalive:true}).catch(() => {});
+  }
+  window.addEventListener('pagehide', close);
+  listen();
+  return {url:base + entry.split('/').map(encodeURIComponent).join('/'), close};
 }
 
 const htmlName = (name) => /\.html?$/i.test(name);
@@ -2512,7 +2593,28 @@ async function sourceLocation(source, handle) {
   return {source:source.kind === 'folder' ? source.name + '/' + source.entry : source.name,
     external:{key, kind:source.kind, entry:source.entry}};
 }
-async function loadProjectPage(project, signal) {
+function redirectsToLocalPage(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const refresh = doc.querySelector('meta[http-equiv="refresh" i]')?.content || '';
+  const target = refresh.match(/^[\d.]+\s*;\s*(?:url\s*=\s*)?(.+)$/i)?.[1].trim().replace(/^['"]|['"]$/g, '');
+  return !!target && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target);
+}
+async function folderPage(directory, readFile, entry, explicitFolder, opening, isAppRoot = false) {
+  const file = await readFile(entry);
+  if (!file) throw Error(L('The entry page is missing.', '找不到入口页面。'));
+  const metadata = pageMetadata(await file.text(), entry.split('/').pop());
+  const redirect = redirectsToLocalPage(metadata.html);
+  if (redirect || (launcherKey && !isAppRoot && explicitFolder && (await folderEntries(directory)).length > 1)) {
+    if (isAppRoot) throw Error(L('Choose the presentation’s own source folder.', '请选择演示文稿自己的来源文件夹。'));
+    if (!opening) return metadata;
+    if (!launcherKey) throw Error(L(
+      'Open the installed PresenTwin app to present a multi-page source folder.',
+      '请使用已安装的 PresenTwin 打开包含多个网页的来源文件夹。'));
+    return {...metadata, preview:await openFolderPreview(readFile, entry)};
+  }
+  return importFolder(readFile, entry);
+}
+async function loadProjectPage(project, signal, opening = false) {
   if (/^https?:\/\//i.test(project.source)) return readWebPage({url:project.source}, signal);
   if (!project.external) {
     const parts = relativePath(project.source).split('/');
@@ -2520,20 +2622,26 @@ async function loadProjectPage(project, signal) {
     if (root && !project.source.startsWith(relativePath(root) + '/'))
       throw Error(L('The entry page must be inside the source folder.', '入口页面必须位于来源文件夹内。'));
     const entry = root ? project.source.slice(root.length + 1) : project.source;
-    const privateFiles = new Set(['settings.json', indexPath(), ...projects.map(row => notesPath(row))].map(path => path.toLowerCase()));
-    return importFolder(path => {
+    const privateFiles = new Set(['PresenTwin.html', 'settings.json', indexPath(), ...projects.map(row => notesPath(row))].map(path => path.toLowerCase()));
+    let directory = appFolder;
+    for (const part of root.split('/').filter(Boolean)) directory = await directory.getDirectoryHandle(part);
+    return folderPage(directory, path => {
       const fullPath = root ? root + '/' + path : path;
       return privateFiles.has(fullPath.toLowerCase()) ? null : folderFile(appFolder, fullPath);
-    }, entry);
+    }, entry, project.assetRoot !== undefined, opening, !root);
   }
   const ref = project.external;
   const handle = await handleSetting('source:' + ref.key);
   if (!handle || (await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
     throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
-  if (ref.kind === 'folder') return importFolder(path => folderFile(handle, path), ref.entry);
+  if (ref.kind === 'folder') return folderPage(handle, path => folderFile(handle, path), ref.entry, true, opening);
   const file = await handle.getFile();
-  return pageMetadata(await file.text(), file.name);
+  const page = pageMetadata(await file.text(), file.name);
+  if (redirectsToLocalPage(page.html)) throw Error(L(
+    'This HTML file opens another local page. Use Choose source folder and select the folder containing the entry page and its chapters.',
+    '此 HTML 文件会打开另一个本地网页。请使用“选择来源文件夹”，选择包含入口页面及其章节的文件夹。'));
+  return page;
 }
 async function openProject(project) {
   const controller = new AbortController();
@@ -2541,17 +2649,22 @@ async function openProject(project) {
   const heading = dialog.firstElementChild;
   const abort = () => controller.abort();
   dialog.addEventListener('close', abort, {once:true});
+  let preview;
   try {
-    const [page, notes] = await Promise.all([loadProjectPage(project, controller.signal), readNotes(project)]);
+    const notes = await readNotes(project);
+    const page = await loadProjectPage(project, controller.signal, true);
+    preview = page.preview;
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.presentationSize = await savePresentationSize(project.id);
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.notes = notes;
     dialog.close();
-    openEditor(project, page.html, page.url);
+    openEditor(project, page.html, page.url, preview);
+    preview = null;
   } catch (error) {
     if (dialog.open && dialog.firstElementChild === heading) throw error;
   } finally {
+    preview?.close();
     dialog.removeEventListener('close', abort);
   }
 }
@@ -3034,8 +3147,8 @@ function guideContent() {
     [
       L('Page compatibility', '页面兼容性'),
       L(
-        '<p>Use a single HTML document with CSS, JavaScript, or SVG. Folder import embeds local assets referenced by the markup or CSS, including classic scripts, stylesheets, images, and fonts. Bundle module dependencies, runtime requests, and responsive image sources into the page before import. Remote assets require a connection and permission from their server.</p><p>Imported pages run in an isolated frame with in-document navigation. Embedded sites, storage inside the imported page, shadow DOM, audio, and protected media need a presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Browsers without the required capture APIs use periodic snapshots. CSS animation playback can vary between displays.</p>',
-        '<p>演示应使用单个 HTML 文档，可包含 CSS、JavaScript 或 SVG。导入文件夹时，应用会嵌入 HTML 或 CSS 直接引用的本地资源，包括普通脚本、样式表、图片和字体。请在导入前将模块依赖、运行时请求的资源和响应式图片资源打包到页面中。使用远程资源需要网络连接和资源服务器的许可。</p><p>导入的页面在隔离的框架中运行，支持文档内导航。嵌入式网站、导入页面内部的浏览器存储、影子 DOM、音频和受保护媒体需要单独适配。对于可读取的画布动画和视频，应用会将新画面直接发送到观众窗口。如果浏览器缺少所需的捕获功能，应用会定时发送快照。CSS 动画在两块屏幕上的播放进度可能有所差异。</p>'
+        '<p>For a multi-page talk, open the installed app, choose <b>Choose source folder</b>, and select the top-level entry. Relative chapter links, redirects, and scripts can load pages and assets within the folder.</p><p>For a single HTML page, folder import embeds local assets referenced by the markup or CSS, including classic scripts, stylesheets, images, and fonts. Bundle module dependencies, runtime requests, and responsive image sources into the page before import. Remote assets require a connection and permission from their server.</p><p>Imported pages run in an isolated frame. Embedded sites, storage inside the imported page, shadow DOM, audio, and protected media need a presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Browsers without the required capture APIs use periodic snapshots. CSS animation playback can vary between displays.</p>',
+        '<p>对于多页演示，请打开已安装的桌面应用，点击<b>选择来源文件夹</b>并指定顶层入口文件。相对链接、重定向和脚本可以加载文件夹内的页面及资源。</p><p>对于只有一个 HTML 页面的演示，应用会嵌入 HTML 或 CSS 直接引用的本地资源，包括普通脚本、样式表、图片和字体。请在导入前将模块依赖、运行时请求的资源和响应式图片资源打包到页面中。使用远程资源需要网络连接和资源服务器的许可。</p><p>导入的页面在隔离的框架中运行。嵌入式网站、导入页面内部的浏览器存储、影子 DOM、音频和受保护媒体需要单独适配。对于可读取的画布动画和视频，应用会将新画面直接发送到观众窗口。如果浏览器缺少所需的捕获功能，应用会定时发送快照。CSS 动画在两块屏幕上的播放进度可能有所差异。</p>'
       )
     ]
   ];
@@ -3251,7 +3364,8 @@ function audienceMedia(port) {
 }
 
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia) {
+function presenterBridge(pageUrl, createMedia, folderBase) {
+  if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
     targets = [],
@@ -3648,6 +3762,8 @@ function presenterBridge(pageUrl, createMedia) {
         try {
           document.getElementById(decodeURIComponent(link.hash.slice(1)))?.scrollIntoView();
         } catch {}
+      } else if (folderBase && link.href.startsWith(folderBase) && !link.hasAttribute('download')) {
+        link.target = '_self';
       } else {
         e.preventDefault();
         send('link');
@@ -3957,7 +4073,7 @@ function audienceBridge(createMedia) {
   parent.postMessage({ pt: 'mirror-ready' }, '*');
 }
 
-function stageDocument(html, pageUrl) {
+function stageDocument(html, pageUrl, folderBase) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   if (pageUrl) {
     const base = dom.querySelector('base[href]') || dom.createElement('base');
@@ -3974,7 +4090,7 @@ function stageDocument(html, pageUrl) {
     presenterBridge.toString() +
     ')(' +
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
-    ',' + presenterMedia.toString() +
+    ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
     ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
@@ -4285,7 +4401,7 @@ let mediaGeneration = '';
 const conditionHistory = new Map();
 let pickIndex = -1,
   pinViewport = null;
-function openEditor(project, html, pageUrl) {
+function openEditor(project, html, pageUrl, preview) {
   selected = project;
   targetNames = new Map();
   live = false;
@@ -4319,6 +4435,7 @@ function openEditor(project, html, pageUrl) {
     await finishNoteWrites();
     endLive();
     await refresh();
+    preview?.close();
     layoutObserver?.disconnect();
     selected = null;
     draft = null;
@@ -4358,7 +4475,8 @@ function openEditor(project, html, pageUrl) {
   project.presentationSize ??= presenterWindowSize();
   renderChrome();
   fitPresentation();
-  stage.srcdoc = stageDocument(html, pageUrl);
+  if (preview) stage.src = preview.url;
+  else stage.srcdoc = stageDocument(html, pageUrl);
   layoutObserver?.disconnect();
   layoutObserver = new ResizeObserver(fitPresentation);
   layoutObserver.observe($('.stage-box'));
@@ -4528,6 +4646,11 @@ window.addEventListener('message', (e) => {
     return;
   }
   if (msg.type === 'ready') {
+    // Each chapter has a new set of canvas and video elements.
+    if (mediaGeneration && $('#stage').hasAttribute('src')) {
+      mediaGeneration = newId();
+      lastFrame = null;
+    }
     stageReady = true;
     configure(true);
   }
