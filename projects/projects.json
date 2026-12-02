@@ -23,22 +23,5 @@
     },
     "updated": 1795874414052,
     "favorite": false
-  },
-  {
-    "id": "1df84cc39f01d66e80437f7ae0df3ab2",
-    "title": "A PhD Journey · Jinming Wang",
-    "description": "111",
-    "source": "presentation_v2/index.html",
-    "external": {
-      "key": "0f81105482bfddc093ec19a8371340f9",
-      "kind": "folder",
-      "entry": "index.html"
-    },
-    "annotationPath": "annotations/1df84cc39f01d66e80437f7ae0df3ab2.json",
-    "updated": 1796181052220,
-    "presentationSize": {
-      "width": 1742,
-      "height": 733
-    }
   }
 ]

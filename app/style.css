@@ -473,6 +473,14 @@ label.field {
   font-weight: 600;
   margin: 12px 0;
 }
+.confirmation-phrase {
+  background: #ffe6ad;
+  color: #492e0a;
+  border-radius: 3px;
+  padding: 0.08em 0.32em;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .field input,
 .field textarea,
 .field select {

@@ -189,7 +189,8 @@ async function cardAction(e) {
     );
 }
 function confirmAction(title, description, button, action, phrase = '') {
-  const prompt = phrase ? `<label class="field"><span>${L('Type', '请输入')} <b>${safe(phrase)}</b></span>
+  const highlighted = `<mark class="confirmation-phrase">${safe(phrase)}</mark>`;
+  const prompt = phrase ? `<label class="field"><span>${L(`Please enter ${highlighted} below.`, `请在以下框中输入 ${highlighted}。`)}</span>
     <input name="confirmation" autocomplete="off" spellcheck="false" required autofocus></label>` : '';
   showDialog(title, `<p>${safe(description)}</p><form>${prompt}<div class="dialog-actions">
     <button type="button" class="btn" data-close>${L('Cancel', '取消')}</button>
