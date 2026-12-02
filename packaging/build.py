@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = {"Windows": "windows", "macOS": "darwin", "Linux": "linux", "Debian": "linux"}
 ARCHES = {"x64": "amd64", "arm64": "arm64"}
+VERSION = "1.0.2"
 
 
 def executable(path, text):
@@ -78,7 +79,7 @@ def debian(output, arch, build, go_root):
         control = tree / "DEBIAN/control"
         control.parent.mkdir()
         control.write_text(
-            f"Package: presentwin\nVersion: 1.0.1\nArchitecture: {ARCHES[arch]}\nSection: misc\nPriority: optional\n"
+            f"Package: presentwin\nVersion: {VERSION}\nArchitecture: {ARCHES[arch]}\nSection: misc\nPriority: optional\n"
             "Maintainer: PresenTwin project <JinmingWang@users.noreply.github.com>\n"
             "Depends: xdg-utils\nHomepage: https://github.com/JinmingWang/PresenTwin\n"
             "Description: Present interactive web pages with private annotations\n", encoding="utf-8")
@@ -91,7 +92,7 @@ def debian(output, arch, build, go_root):
 def mac_package(stage, package, resources, output):
     info = dict(CFBundleIdentifier="io.github.jinmingwang.PresenTwin", CFBundleName="PresenTwin",
                 CFBundlePackageType="APPL", CFBundleExecutable="PresenTwin", CFBundleIconFile="PresenTwin.icns",
-                CFBundleVersion="2", CFBundleShortVersionString="1.0.1", LSUIElement=True)
+                CFBundleVersion="3", CFBundleShortVersionString=VERSION, LSUIElement=True)
     (resources / "Launch.plist").write_bytes(plistlib.dumps(info))
     executable(resources / "Launch", '#!/bin/sh\nexec "$HOME/Library/Application Support/PresenTwin/presentwin"\n')
     info.update(CFBundleIdentifier=info["CFBundleIdentifier"] + ".setup",
@@ -118,7 +119,7 @@ def package(platform, output, build, go_root, compiler):
             shutil.copyfile(HERE / "setup.nsi", stage / "setup.nsi")
             names = {ARCHES[a].upper(): hashlib.sha256((resources / "helpers" / a / "presentwin.exe").read_bytes()).hexdigest()[:16]
                      for a in ARCHES}
-            subprocess.run([compiler, "-V2", "-DOUTPUT=" + str(output / "PresenTwin-Windows-Setup.exe"),
+            subprocess.run([compiler, "-V2", "-DVERSION=" + VERSION, "-DOUTPUT=" + str(output / "PresenTwin-Windows-Setup.exe"),
                             *[f"-D{k}={v}" for k, v in names.items()], "setup.nsi"], cwd=stage, check=True)
         elif platform == "macOS":
             mac_package(stage, app, resources, output)
@@ -127,7 +128,8 @@ def package(platform, output, build, go_root, compiler):
             shutil.copyfile(HERE / "Install.desktop", entry)
             entry.chmod(0o755)
             executable(app / "Install PresenTwin.sh", '#!/bin/sh\nexec /bin/sh "$(dirname "$0")/setup/install.sh"\n')
-            with tarfile.open(output / "PresenTwin-Linux.tar.gz", "w:gz", compresslevel=9) as archive:
+            with tarfile.open(output / "PresenTwin-Linux.tar.gz", "w:gz", compresslevel=9,
+                              pax_headers={"comment": f"PresenTwin {VERSION}"}) as archive:
                 archive.add(app, arcname=app.name)
 
 

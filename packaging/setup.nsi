@@ -1,6 +1,12 @@
 Unicode true
 RequestExecutionLevel user
 Name "PresenTwin"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "PresenTwin"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileDescription" "PresenTwin installer"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 JinmingWang"
 OutFile "${OUTPUT}"
 Icon "payload/assets/PresenTwin.ico"
 AutoCloseWindow true
