@@ -57,12 +57,12 @@ function redirectsToLocalPage(html) {
   const target = refresh.match(/^[\d.]+\s*;\s*(?:url\s*=\s*)?(.+)$/i)?.[1].trim().replace(/^['"]|['"]$/g, '');
   return !!target && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target);
 }
-async function folderPage(directory, readFile, entry, explicitFolder, opening, isAppRoot = false) {
+async function folderPage(readFile, entry, explicitFolder, opening, isAppRoot = false) {
   const file = await readFile(entry);
   if (!file) throw Error(L('The entry page is missing.', '找不到入口页面。'));
   const metadata = pageMetadata(await file.text(), entry.split('/').pop());
   const redirect = redirectsToLocalPage(metadata.html);
-  if (redirect || (launcherKey && !isAppRoot && explicitFolder && (await folderEntries(directory)).length > 1)) {
+  if (redirect || (launcherKey && !isAppRoot && explicitFolder)) {
     if (isAppRoot) throw Error(L('Choose the presentation’s own source folder.', '请选择演示文稿自己的来源文件夹。'));
     if (!opening) return metadata;
     if (!launcherKey) throw Error(L(
@@ -70,7 +70,8 @@ async function folderPage(directory, readFile, entry, explicitFolder, opening, i
       '请使用已安装的 PresenTwin 打开包含多个网页的来源文件夹。'));
     return {...metadata, preview:await openFolderPreview(readFile, entry)};
   }
-  return importFolder(readFile, entry);
+  const page = await importFolder(readFile, entry);
+  return {...page, pageKey: explicitFolder ? entry : ''};
 }
 async function loadProjectPage(project, signal, opening = false) {
   if (/^https?:\/\//i.test(project.source)) return readWebPage({url:project.source}, signal);
@@ -83,7 +84,7 @@ async function loadProjectPage(project, signal, opening = false) {
     const privateFiles = new Set(['PresenTwin.html', 'settings.json', indexPath(), ...projects.map(row => notesPath(row))].map(path => path.toLowerCase()));
     let directory = appFolder;
     for (const part of root.split('/').filter(Boolean)) directory = await directory.getDirectoryHandle(part);
-    return folderPage(directory, path => {
+    return folderPage(path => {
       const fullPath = root ? root + '/' + path : path;
       return privateFiles.has(fullPath.toLowerCase()) ? null : folderFile(appFolder, fullPath);
     }, entry, project.assetRoot !== undefined, opening, !root);
@@ -95,7 +96,7 @@ async function loadProjectPage(project, signal, opening = false) {
   if (!handle || (!ref.nativePath && await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
     throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
-  if (ref.kind === 'folder') return folderPage(handle, path => folderFile(handle, path), ref.entry, true, opening);
+  if (ref.kind === 'folder') return folderPage(path => folderFile(handle, path), ref.entry, true, opening);
   const file = await handle.getFile();
   const page = pageMetadata(await file.text(), file.name);
   if (redirectsToLocalPage(page.html)) throw Error(L(
@@ -116,10 +117,10 @@ async function openProject(project) {
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.presentationSize = await savePresentationSize(project.id);
     if (!dialog.open || dialog.firstElementChild !== heading) return;
-    const notes = preview ? [] : await readNotes(project, '');
+    const notes = preview ? [] : await readNotes(project, page.pageKey || '');
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     dialog.close();
-    openEditor({...project, notes, pageKey:''}, page.html, page.url, preview);
+    openEditor({...project, notes, pageKey:page.pageKey || ''}, page.html, page.url, preview);
     preview = null;
   } catch (error) {
     if (dialog.open && dialog.firstElementChild === heading) throw error;

@@ -6,11 +6,7 @@ let projects = [],
   section = 'all',
   query = '',
   sort = 'recent';
-let toastTimer,
-  audience = null,
-  live = false,
-  stageReady = false,
-  lastFrame = null;
+let toastTimer;
 const safe = escapeHtml;
 function tell(message) {
   $('#toast').textContent = message;
@@ -167,7 +163,7 @@ async function cardAction(e) {
       const row = requireRow(rows, p.id);
       row.favorite = !row.favorite;
     });
-    await refresh();
+    await refresh(null);
     renderLibrary();
     return;
   }
@@ -182,7 +178,7 @@ async function cardAction(e) {
       L('Delete project', '删除项目'),
       async () => {
         await updateCatalog(rows => rows.splice(rows.indexOf(requireRow(rows, p.id)), 1));
-        await refresh();
+        await refresh(null);
         renderLibrary();
       },
       L('confirm delete', '确认删除')

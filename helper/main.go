@@ -2,7 +2,7 @@
 package main
 
 import (
-	"bufio"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
@@ -10,7 +10,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -23,13 +22,11 @@ import (
 )
 
 type workspace struct {
-	root                   *os.Root
-	address, identity, key string
-	previews               sync.Map
-	writes                 sync.Mutex
-	lifecycle              sync.Mutex
-	sessions               int
-	lastUse                time.Time
+	root                          *os.Root
+	address, identity, key, build string
+	upgrade                       *handover
+	previews                      sync.Map
+	writes                        sync.Mutex
 }
 
 func token() string {
@@ -55,27 +52,6 @@ func openBrowser(url string) error {
 	return nil
 }
 
-// Probe the loopback listener directly. The helper never needs an outbound HTTP client.
-func existing(address, identity string) bool {
-	conn, err := net.DialTimeout("tcp4", address, time.Second)
-	if err != nil {
-		return false
-	}
-	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(time.Second))
-	req, err := http.NewRequest(http.MethodGet, "http://"+address+"/identity", nil)
-	if err != nil || req.Write(conn) != nil {
-		return false
-	}
-	resp, err := http.ReadResponse(bufio.NewReader(conn), req)
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 65))
-	return resp.StatusCode == http.StatusOK && err == nil && string(body) == identity
-}
-
 func run(directory string) error {
 	rootPath, err := filepath.Abs(directory)
 	if err != nil {
@@ -94,45 +70,57 @@ func run(directory string) error {
 	digest := sha256.Sum256([]byte(rootPath))
 	identity := hex.EncodeToString(digest[:])
 	start := 20000 + int(binary.BigEndian.Uint32(digest[:4])%20000)
+	build, err := executableBuild()
+	if err != nil {
+		return err
+	}
 	for port := start; port < start+100; port++ {
 		address := fmt.Sprintf("127.0.0.1:%d", port)
 		url := "http://" + address
 		listener, err := net.Listen("tcp4", address)
 		if err != nil {
-			if existing(address, identity) {
-				return openBrowser(url)
-			}
-			// Reserved and occupied ports vary across operating systems.
-			continue
-		}
-		s := &workspace{root: root, address: address, key: token(), identity: identity, lastUse: time.Now()}
-		server := http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second}
-		done := make(chan struct{})
-		defer close(done)
-		go func() {
-			ticker := time.NewTicker(2 * time.Second)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-done:
-					return
-				case <-ticker.C:
-					s.lifecycle.Lock()
-					idle := s.sessions == 0 && time.Since(s.lastUse) > 90*time.Second
-					s.lifecycle.Unlock()
-					if idle {
-						server.Close()
-						return
+			if running, ok := peerBuild(address, identity); ok {
+				if running == build {
+					return openBrowser(url)
+				}
+				// Pre-handover helpers can only be stopped by their owner.
+				if running == "" {
+					return openBrowser(url + "/?pt-upgrade=legacy")
+				}
+				if err := requestHandover(address, identity); err != nil {
+					return err
+				}
+				for {
+					time.Sleep(400 * time.Millisecond)
+					listener, err = net.Listen("tcp4", address)
+					if err == nil {
+						break
+					}
+					if current, ok := peerBuild(address, identity); ok && current == build {
+						return openBrowser(url)
 					}
 				}
+			} else {
+				continue
 			}
-		}()
+		}
+		s := &workspace{root: root, address: address, key: token(), identity: identity, build: build}
+		// Keep the workspace reachable when the browser sleeps or all tabs close.
+		server := http.Server{Handler: s, ReadHeaderTimeout: 5 * time.Second}
+		drained := make(chan struct{})
+		s.upgrade = &handover{pending: make(chan struct{}), shutdown: func() {
+			go func() {
+				server.Shutdown(context.Background())
+				close(drained)
+			}()
+		}}
 		if err := openBrowser(url); err != nil {
 			listener.Close()
 			return err
 		}
 		err = server.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {
+			<-drained
 			return nil
 		}
 		return err

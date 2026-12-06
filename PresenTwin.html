@@ -378,8 +378,7 @@ h3 {
 .card-title h3,
 .file-name,
 .note-text,
-.guide p,
-.editor-heading h1 {
+.guide p {
   overflow-wrap: anywhere;
 }
 .icon-btn {
@@ -542,7 +541,7 @@ label.field {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-#toast {
+#upgrade-status, #launcher-status, #toast {
   position: fixed;
   bottom: 20px;
   left: 50%;
@@ -555,7 +554,8 @@ label.field {
   max-width: 94vw;
   box-shadow: 0 2px 6px #0002;
 }
-#toast:empty {
+#upgrade-status, #launcher-status { top: 12px; bottom: auto; pointer-events: none; }
+#upgrade-status:empty, #launcher-status:empty, #toast:empty {
   display: none;
 }
 .guide {
@@ -605,7 +605,8 @@ label.field {
 }
 .editor-heading {
   padding: 17px 24px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -825,9 +826,6 @@ label.field {
   .search input {
     width: 100%;
   }
-  .editor-heading {
-    flex-wrap: wrap;
-  }
   .editor-bar {
     height: auto;
     min-height: 48px;
@@ -982,9 +980,6 @@ label.field {
   align-items: center;
   gap: 10px;
 }
-.editor-heading {
-  flex-wrap: wrap;
-}
 .editor-actions {
   flex-wrap: wrap;
 }
@@ -1130,6 +1125,10 @@ label.field {
   line-height: 1.45;
   color: #263222;
 }
+.note-blue { color: #215ca3; }
+.note-orange { color: #a64b0b; }
+.note-red { color: #b52932; }
+.note-gray { color: #62676c; }
 .resize-bubble {
   position: absolute;
   bottom: 0;
@@ -1284,8 +1283,17 @@ label.field {
 .note-sidebar .field {
   margin: 6px 0 9px;
 }
-.note-sidebar textarea {
-  min-height: 72px;
+#note-text {
+  field-sizing: content;
+  box-sizing: content-box;
+  width: auto;
+  min-width: 0;
+  justify-self: stretch;
+  min-height: 1lh;
+}
+/* Dragging the resize handle sets an inline height and overrides autosizing. */
+#note-text:not([style*="height:"]) {
+  max-height: 10lh;
 }
 .operation {
   margin: 8px 0;
@@ -1542,10 +1550,30 @@ label.field {
 
 .editor-title {
   min-width: 0;
-  max-width: 30%;
 }
+.editor-title h1 {
+  display: flex;
+  align-items: center;
+  height: 1.14em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.editor-title h1 span { flex: none; letter-spacing: -.065em; }
+.editor-guidance:has(#operation-help[hidden]) { display: none; }
+.editor-heading:has(#operation-help:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+}
+.editor-actions { justify-content: flex-end; }
+#presentation-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+  font: 700 clamp(1.375rem, 2.5vw, 2rem)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#presentation-timer svg { width: .78em; height: .78em; }
 .editor-guidance {
-  flex: 1;
   min-width: 0;
   position: relative;
   container: guidance / inline-size;
@@ -1560,11 +1588,14 @@ label.field {
   max-width: 100%;
 }
 @media (max-width: 760px) {
-  .editor-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-  .editor-title { max-width: none; }
+  .editor-heading:has(#operation-help:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .editor-guidance { min-height: 4rem; }
   #operation-help { position: static; transform: none; margin: auto; }
-  .editor-actions { grid-column: 1 / -1; }
+  .editor-heading:has(#operation-help:not([hidden])) .editor-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .editor-heading:has(#presentation-timer[hidden]) .editor-actions { grid-column: 1 / -1; }
+  .editor-heading:has(#presentation-timer[hidden]):has(#operation-help[hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
 #operation-help .pick-banner > div:first-child {
   flex: 1 1 15em;
@@ -1738,11 +1769,28 @@ label.field {
 .selector-entry summary { cursor: pointer; color: var(--muted); }
 .selector-entry input { width: 100%; }
 
+#presentation-tools { display: inline-flex; gap: 3px; }
+#presentation-tools .btn { width: 34px; height: 34px; padding: 0; justify-content: center; }
+#presentation-tools .btn[aria-pressed="true"] { background: var(--green); box-shadow: inset 0 0 0 1px var(--ink); }
+#zoom-target:not(:popover-open) { display: none; }
+#zoom-target {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; outline: 0; background: transparent;
+  cursor: crosshair; touch-action: none;
+}
+@media (max-width: 600px) {
+  .editor-actions:has(#presentation-tools:not([hidden])) { display: grid; grid-template-columns: auto auto; }
+  #presentation-tools { grid-column: 1 / -1; justify-self: end; }
+}
+.editor:has(#zoom-target:popover-open) #stage { pointer-events: none; }
+
     </style>
   </head>
   <body>
     <div id="app"><p class="boot">PresenTwin…</p></div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+    <div id="upgrade-status" role="status"></div>
+    <div id="launcher-status" role="status"></div>
     <div id="toast" role="status" aria-live="polite"></div>
     <script>
       'use strict';
@@ -2213,72 +2261,6 @@ function webPageUrl(value) {
   }
   return url.href;
 }
-function sourceReference(source) {
-  if (source?.kind === 'url') return { kind: 'url', url: webPageUrl(source.url) };
-
-  if (
-    !source ||
-    !['file', 'folder'].includes(source.kind) ||
-    typeof source.name !== 'string' ||
-    !source.name ||
-    /[\/\\]/.test(source.name) ||
-    typeof source.entry !== 'string' ||
-    !/\.html?$/i.test(source.entry) ||
-    source.entry
-      .split('/')
-      .some((part) => !part || part === '.' || part === '..' || part.includes('\\')) ||
-    (source.kind === 'file' && source.entry !== source.name)
-  ) {
-    throw Error(L('Invalid local page reference.', '本地页面引用无效。'));
-  }
-  return { kind: source.kind, name: source.name, entry: source.entry };
-}
-function projectRecord(data) {
-  if (
-    !data ||
-    (!data.source && (typeof data.html !== 'string' || !data.html.trim())) ||
-    typeof data.title !== 'string' ||
-    !data.title.trim()
-  ) {
-    throw new Error(L('The project needs an HTML page and a title.', '项目需要 HTML 页面和标题。'));
-  }
-  const cover = data.cover || '';
-  if (
-    typeof cover !== 'string' ||
-    (cover && !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/i.test(cover))
-  ) {
-    throw new Error(L('Invalid project cover image.', '项目封面图片无效。'));
-  }
-  if (data.notes != null && !Array.isArray(data.notes)) {
-    throw new Error(L('Invalid project notes.', '项目批注格式无效。'));
-  }
-  const sourceNotes = data.notes || [];
-  const notes = sourceNotes.map(n => normalizeNote(n, newId()));
-  // Imported notes get fresh IDs. Resolve links after all notes, including
-  // forward references, have been assigned their new IDs.
-  const importedIds = new Map();
-  sourceNotes.forEach((note, i) => {
-    if (note.id) importedIds.set(note.id, importedIds.has(note.id) ? '' : notes[i].id);
-  });
-  for (const note of notes) {
-    for (const op of note.operations) {
-      if (op.target.kind === 'note' && importedIds.has(op.target.noteId))
-        op.target.noteId = importedIds.get(op.target.noteId);
-    }
-  }
-  return {
-    id: newId(),
-    ...(data.source ? { source: sourceReference(data.source) } : { html: data.html }),
-    cover,
-    title: data.title.trim(),
-    description: String(data.description || ''),
-    file: String(data.file || 'presentation.html'),
-    theme: String(data.theme || 'page'),
-    notes: orderProjectNotes(notes),
-    favorite: !!data.favorite,
-    updated: Date.now()
-  };
-}
 
 const ICONS = {
   warning: '<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 2v1"/>',
@@ -2289,6 +2271,9 @@ const ICONS = {
   upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   search: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',
   note: '<path d="M5 3h14v13l-5 5H5z"/><path d="M14 21v-6h5M8 8h8m-8 4h6"/>',
+  laser: '<circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',
+  magnify: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   play: '<path d="m8 4 12 8-12 8z"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   edit: '<path d="m4 16 12-12 4 4L8 20l-5 1Zm9-9 4 4"/>',
@@ -2438,10 +2423,65 @@ async function importFolder(readFile, entry) {
 }
 
 // The local launcher adds this credential only to the page it serves on loopback.
-const launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
+let launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
+const launcherWorkspace = document.querySelector('meta[name="presentwin-workspace"]')?.content;
+class LauncherDisconnected extends Error {}
+let connectionTimer, connectionCheck;
+function reconnecting() {
+  const status = document.getElementById('launcher-status');
+  if (status.textContent && connectionTimer) return;
+  status.textContent = L('Reconnecting to PresenTwin…', '正在重新连接 PresenTwin…');
+  clearTimeout(connectionTimer);
+  connectionTimer = setTimeout(checkLauncherConnection, 2000);
+}
+function checkLauncherConnection() {
+  if (connectionCheck) return connectionCheck;
+  clearTimeout(connectionTimer);
+  connectionTimer = null;
+  connectionCheck = (async () => {
+    try {
+      const response = await fetch('/connection', {method:'POST', mode:'same-origin', redirect:'error',
+        headers:{'X-PresenTwin-Workspace':launcherWorkspace}, signal:AbortSignal.timeout(5000)});
+      if (!response.ok) throw Error();
+      const {key} = await response.json();
+      if (typeof key !== 'string' || !/^[0-9a-f]{64}$/.test(key)) throw Error();
+      launcherKey = key;
+    } catch {
+      reconnecting();
+      return false;
+    }
+    document.getElementById('launcher-status').textContent = '';
+    clearTimeout(connectionTimer);
+    connectionTimer = setTimeout(checkLauncherConnection, 15000);
+    if (noteSaveError instanceof LauncherDisconnected) flushNoteWrites(selected);
+    if (pendingChapterArrival && pendingChapterArrival.documentId === stageDocumentId)
+      guard(stageArrived)(pendingChapterArrival);
+    if (retryLibraryConnection) openLocalLibrary();
+    return true;
+  })().finally(() => { connectionCheck = null; });
+  return connectionCheck;
+}
+async function launcherFetch(url, options = {}) {
+  const key = launcherKey;
+  const send = key => fetch(url, {...options, method:'POST', mode:'same-origin', redirect:'error',
+    headers:{...options.headers, 'X-PresenTwin-Key':key}});
+  try {
+    const response = await send(key);
+    // A forbidden request has not run, so it can be retried with a renewed key.
+    if (response.status === 403 && launcherWorkspace) {
+      if (!await checkLauncherConnection()) throw new LauncherDisconnected();
+      if (key !== launcherKey) return await send(launcherKey);
+    }
+    return response;
+  } catch (error) {
+    if (!launcherWorkspace || options.signal?.aborted || !(error instanceof TypeError || error instanceof LauncherDisconnected)) throw error;
+    reconnecting();
+    throw new LauncherDisconnected(L('The local launcher is disconnected.', '本地启动器已断开连接。'));
+  }
+}
 async function localRequest(action, path, data, sourceKey) {
-  const response = await fetch('/' + action, {method:'POST', mode:'same-origin',
-    headers:{'Content-Type':'application/json','X-PresenTwin-Key':launcherKey},
+  const response = await launcherFetch('/' + action, {
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({path, data, key:sourceKey})});
   if (!response.ok) {
     const message = (await response.text()) || response.statusText;
@@ -2476,8 +2516,8 @@ class LocalEntry {
 }
 
 async function pickExternalEntry(kind) {
-  const response = await fetch('/source/pick', {method:'POST', mode:'same-origin',
-    headers:{'Content-Type':'application/json', 'X-PresenTwin-Key':launcherKey},
+  const response = await launcherFetch('/source/pick', {
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({kind:kind === 'file' ? 'file' : 'folder'})});
   if (response.status === 204) throw new DOMException('Cancelled', 'AbortError');
   if (!response.ok) throw Error(await response.text());
@@ -2555,21 +2595,27 @@ async function chooseWorkspaceEntry(kind, nativePicker, allowExternal = false) {
 // The sandboxed page and its audience copy receive a separate read-only URL.
 async function openFolderPreview(readFile, entry) {
   const controller = new AbortController();
-  const headers = {'X-PresenTwin-Key':launcherKey};
-  const opened = await fetch('/preview/open', {method:'POST', headers});
-  if (!opened.ok) throw Error(L(
-    'Could not start the folder preview. Close PresenTwin and relaunch it with the updated desktop helper.',
-    '无法打开文件夹预览。请关闭 PresenTwin，再使用更新后的桌面启动器重新打开。'));
-  const {id, base} = await opened.json();
-  const endpoint = action => '/preview/' + action + '?id=' + encodeURIComponent(id);
-  async function reply(job) {
+  const {signal} = controller;
+  async function open() {
+    const response = await launcherFetch('/preview/open', {signal});
+    if (!response.ok) throw Error(L('Could not start the folder preview.', '无法打开文件夹预览。'));
+    return response.json();
+  }
+  let lease = await open();
+  const endpoint = (lease, action) => '/preview/' + action + '?id=' + encodeURIComponent(lease.id);
+  const preview = {
+    get base() { return lease.base; },
+    get url() { return lease.base + entry.split('/').map(encodeURIComponent).join('/'); },
+    close
+  };
+  async function reply(job, lease) {
     let body;
     try {
       const file = await readFile(job.path);
       if (file) {
         const mime = file.type || 'application/octet-stream';
         if (htmlName(job.path)) {
-          body = new Blob([stageDocument(await file.text(), null, base, job.path)], {type:'text/html;charset=utf-8'});
+          body = new Blob([stageDocument(await file.text(), null, lease.base, job.path)], {type:'text/html;charset=utf-8'});
         } else if (/\.m?js$/i.test(job.path)) {
           body = file.slice(0, file.size, 'text/javascript');
         } else if (/\.css$/i.test(job.path)) {
@@ -2578,31 +2624,39 @@ async function openFolderPreview(readFile, entry) {
       }
     } finally {
       if (!controller.signal.aborted)
-        await fetch(endpoint('reply') + '&job=' + encodeURIComponent(job.id) + (body ? '' : '&missing=1'),
-          {method:'POST', headers, body, signal:controller.signal});
+        await launcherFetch(endpoint(lease, 'reply') + '&job=' + encodeURIComponent(job.id) + (body ? '' : '&missing=1'),
+          {body, signal});
     }
   }
   async function listen() {
     while (!controller.signal.aborted) {
       try {
-        const response = await fetch(endpoint('next'), {method:'POST', headers, signal:controller.signal});
-        if (response.status === 404) return;
+        const response = await launcherFetch(endpoint(lease, 'next'), {signal});
+        if (response.status === 404) {
+          lease = await open();
+          if (!signal.aborted && chapterPreview === preview) {
+            const page = preview.pageKey || entry;
+            $('#stage').src = lease.base + page.split('/').map(encodeURIComponent).join('/');
+          }
+          continue;
+        }
         if (!response.ok) throw Error('Folder preview unavailable');
-        if (response.status !== 204) reply(await response.json()).catch(() => {});
+        if (response.status !== 204) reply(await response.json(), lease).catch(() => {});
       } catch {
-        if (!controller.signal.aborted) await new Promise(resolve => setTimeout(resolve, 500));
+        if (!controller.signal.aborted) await new Promise(resolve => setTimeout(resolve, 2000));
       }
     }
   }
   function close() {
     if (controller.signal.aborted) return;
     controller.abort();
-    window.removeEventListener('pagehide', close);
-    fetch(endpoint('close'), {method:'POST', headers, keepalive:true}).catch(() => {});
+    window.removeEventListener('pagehide', pageHidden);
+    launcherFetch(endpoint(lease, 'close'), {keepalive:true}).catch(() => {});
   }
-  window.addEventListener('pagehide', close);
+  function pageHidden(event) { if (!event.persisted) close(); }
+  window.addEventListener('pagehide', pageHidden);
   listen();
-  return {base, url:base + entry.split('/').map(encodeURIComponent).join('/'), close};
+  return preview;
 }
 
 const htmlName = (name) => /\.html?$/i.test(name);
@@ -2664,12 +2718,12 @@ function redirectsToLocalPage(html) {
   const target = refresh.match(/^[\d.]+\s*;\s*(?:url\s*=\s*)?(.+)$/i)?.[1].trim().replace(/^['"]|['"]$/g, '');
   return !!target && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target);
 }
-async function folderPage(directory, readFile, entry, explicitFolder, opening, isAppRoot = false) {
+async function folderPage(readFile, entry, explicitFolder, opening, isAppRoot = false) {
   const file = await readFile(entry);
   if (!file) throw Error(L('The entry page is missing.', '找不到入口页面。'));
   const metadata = pageMetadata(await file.text(), entry.split('/').pop());
   const redirect = redirectsToLocalPage(metadata.html);
-  if (redirect || (launcherKey && !isAppRoot && explicitFolder && (await folderEntries(directory)).length > 1)) {
+  if (redirect || (launcherKey && !isAppRoot && explicitFolder)) {
     if (isAppRoot) throw Error(L('Choose the presentation’s own source folder.', '请选择演示文稿自己的来源文件夹。'));
     if (!opening) return metadata;
     if (!launcherKey) throw Error(L(
@@ -2677,7 +2731,8 @@ async function folderPage(directory, readFile, entry, explicitFolder, opening, i
       '请使用已安装的 PresenTwin 打开包含多个网页的来源文件夹。'));
     return {...metadata, preview:await openFolderPreview(readFile, entry)};
   }
-  return importFolder(readFile, entry);
+  const page = await importFolder(readFile, entry);
+  return {...page, pageKey: explicitFolder ? entry : ''};
 }
 async function loadProjectPage(project, signal, opening = false) {
   if (/^https?:\/\//i.test(project.source)) return readWebPage({url:project.source}, signal);
@@ -2690,7 +2745,7 @@ async function loadProjectPage(project, signal, opening = false) {
     const privateFiles = new Set(['PresenTwin.html', 'settings.json', indexPath(), ...projects.map(row => notesPath(row))].map(path => path.toLowerCase()));
     let directory = appFolder;
     for (const part of root.split('/').filter(Boolean)) directory = await directory.getDirectoryHandle(part);
-    return folderPage(directory, path => {
+    return folderPage(path => {
       const fullPath = root ? root + '/' + path : path;
       return privateFiles.has(fullPath.toLowerCase()) ? null : folderFile(appFolder, fullPath);
     }, entry, project.assetRoot !== undefined, opening, !root);
@@ -2702,7 +2757,7 @@ async function loadProjectPage(project, signal, opening = false) {
   if (!handle || (!ref.nativePath && await handle.queryPermission({mode:'read'}) !== 'granted' &&
       await handle.requestPermission({mode:'read'}) !== 'granted'))
     throw Error(L('Choose Info on the project card to reconnect this source.', '请点击项目卡片上的“信息”，重新选择来源。'));
-  if (ref.kind === 'folder') return folderPage(handle, path => folderFile(handle, path), ref.entry, true, opening);
+  if (ref.kind === 'folder') return folderPage(path => folderFile(handle, path), ref.entry, true, opening);
   const file = await handle.getFile();
   const page = pageMetadata(await file.text(), file.name);
   if (redirectsToLocalPage(page.html)) throw Error(L(
@@ -2723,10 +2778,10 @@ async function openProject(project) {
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     project.presentationSize = await savePresentationSize(project.id);
     if (!dialog.open || dialog.firstElementChild !== heading) return;
-    const notes = preview ? [] : await readNotes(project, '');
+    const notes = preview ? [] : await readNotes(project, page.pageKey || '');
     if (!dialog.open || dialog.firstElementChild !== heading) return;
     dialog.close();
-    openEditor({...project, notes, pageKey:''}, page.html, page.url, preview);
+    openEditor({...project, notes, pageKey:page.pageKey || ''}, page.html, page.url, preview);
     preview = null;
   } catch (error) {
     if (dialog.open && dialog.firstElementChild === heading) throw error;
@@ -2848,19 +2903,34 @@ function readNotesData(data, pageKey) {
 async function readNotes(row, pageKey) {
   return readNotesData(await readJson(notesPath(row)), pageKey);
 }
-async function refresh() {
+// A targeted refresh still reconciles catalog additions, removals and moved annotation files.
+async function refresh(changedId) {
+  const cached = new Map(projects.map(project => [project.id, project]));
   const rows = await readCatalog();
   projects = await Promise.all(rows.map(async row => {
     const project = {description:'', favorite:false, updated:0, ...row, file:displaySource(row)};
+    const previous = cached.get(row.id);
+    if (changedId !== undefined && row.id !== changedId && previous?.annotationPath === row.annotationPath && !previous.noteError) {
+      project.noteCount = previous.noteCount;
+      project.unassignedCount = previous.unassignedCount;
+      project.notesModified = previous.notesModified;
+      project.updated = Math.max(project.updated, previous.notesModified);
+      return project;
+    }
     try {
       const path = notesPath(row);
       const file = await (await workspaceFile(path)).getFile();
       const notes = readNotesData(await readJson(path, file));
       project.noteCount = notes.length;
       project.unassignedCount = notes.filter(note => !note.pageKey).length;
+      project.notesModified = file.lastModified;
       project.updated = Math.max(project.updated, file.lastModified);
     }
-    catch (error) { project.noteCount = 0; project.noteError = error.message; }
+    catch (error) {
+      if (error instanceof LauncherDisconnected) throw error;
+      project.noteCount = 0;
+      project.noteError = error.message;
+    }
     return project;
   }));
 
@@ -3177,7 +3247,7 @@ function editProjectDetails(project) {
         if (!project && !row.description) row.description = page.description;
       }
       await saveProjectDetails(row, !project);
-      await refresh();
+      await refresh(id);
       dialog.close();
       renderLibrary();
     } finally { button.disabled = false; }
@@ -3211,8 +3281,8 @@ function guideContent() {
     [
       L('Edit notes beside the page', '在页面旁编辑批注'),
       L(
-        '<ol><li>Choose <b>Prepare → Add note</b> and click beside the content you want to explain. Type in <b>Private note</b>. Your words appear beside the pin as you type.</li><li>In a multi-page folder project, each page has its own notes and numbering. The library card counts all pages. Under <b>Workspace → Assign older notes to this page</b>, you can place notes saved before page tracking.</li><li>Prepare shows each note in its saved <b>At start</b> state. Click a note heading to edit it. Use <b>Change note number</b> to move it. Choosing an occupied number advances the other notes at that number and above by one. To close gaps in the numbering, choose <b>Rearrange Note</b> in Prepare. Click the heading again to return to the list, or click another pin to switch notes. Drag the preview’s title bar to move the box around its pin. Drag the striped corner to resize it. You can also focus either handle and use the arrow keys. The presenter view uses the saved size and position.</li><li>Text, box size, pin position, and operations save automatically. Drag a pin to move it. Under <b>Pin placement</b>, choose <b>Follow element</b> to keep it attached to moving content. Choose <b>Fixed page position</b> to keep its page coordinates when a section expands. It still scrolls with the page. If a red warning appears, use <b>Place again</b> or choose a new operation target.</li></ol>',
-        '<ol><li>选择<b>准备 → 添加批注</b>，在要讲解的内容旁单击。在<b>私有批注</b>中输入文字，即可在标记旁看到预览。</li><li>多页文件夹项目按页显示批注，每页独立编号。文稿库卡片显示所有页面的批注总数。要给旧版批注指定页面，请打开对应页面，选择<b>工作区 → 将旧批注归到当前页</b>。</li><li>进入准备模式时，各批注按保存的<b>开始时</b>状态显示。点击批注标题可进行编辑。选择<b>修改批注编号</b>可重新编号，若编号已被使用，其他编号大于或等于它的批注会顺延一位。要消除编号空缺，点击准备界面的<b>整理批注编号</b>。再次点击标题返回列表，也可以点击其他标记切换批注。拖动预览框的标题栏可在标记附近移动批注框，拖动带斜纹的角可调整大小。也可以选中标题栏或斜纹角后用方向键调整。演示时会使用保存的位置和尺寸。</li><li>文字、批注框大小、标记位置和操作均会自动保存。拖动标记可改变位置。在<b>标记定位</b>中选择<b>跟随元素</b>，标记会随元素移动。选择<b>固定在页面位置</b>，展开内容时标记的页面坐标保持不变，滚动时标记随页面移动。如有红色警告，请<b>重新放置</b>标记或选择新的操作目标。</li></ol>'
+        '<ol><li>Choose <b>Prepare → Add note</b> and click beside the content you want to explain. Type in <b>Private note</b>. Your words appear beside the pin as you type. Use (blue), [orange], {red}, or "gray" to color a phrase.</li><li>In a multi-page folder project, each page has its own notes and numbering. The library card counts all pages. Under <b>Workspace → Assign older notes to this page</b>, you can place notes saved before page tracking.</li><li>Prepare shows each note in its saved <b>At start</b> state. Click a note heading to edit it. Use <b>Change note number</b> to move it. Choosing an occupied number advances the other notes at that number and above by one. To close gaps in the numbering, choose <b>Rearrange Note</b> in Prepare. Click the heading again to return to the list, or click another pin to switch notes. Drag the preview’s title bar to move the box around its pin. Drag the striped corner to resize it. You can also focus either handle and use the arrow keys. The presenter view uses the saved size and position.</li><li>Text, box size, pin position, and operations save automatically. Drag a pin to move it. Under <b>Pin placement</b>, choose <b>Follow element</b> to keep it attached to moving content. Choose <b>Fixed page position</b> to keep its page coordinates when a section expands. It still scrolls with the page. If a red warning appears, use <b>Place again</b> or choose a new operation target.</li></ol>',
+        '<ol><li>选择<b>准备 → 添加批注</b>，在要讲解的内容旁单击。在<b>私有批注</b>中输入文字，即可在标记旁看到预览。用半角标点给文字上色，如 (蓝色)、[橙色]、{红色} 或 "灰色"。</li><li>多页文件夹项目按页显示批注，每页独立编号。文稿库卡片显示所有页面的批注总数。要给旧版批注指定页面，请打开对应页面，选择<b>工作区 → 将旧批注归到当前页</b>。</li><li>进入准备模式时，各批注按保存的<b>开始时</b>状态显示。点击批注标题可进行编辑。选择<b>修改批注编号</b>可重新编号，若编号已被使用，其他编号大于或等于它的批注会顺延一位。要消除编号空缺，点击准备界面的<b>整理批注编号</b>。再次点击标题返回列表，也可以点击其他标记切换批注。拖动预览框的标题栏可在标记附近移动批注框，拖动带斜纹的角可调整大小。也可以选中标题栏或斜纹角后用方向键调整。演示时会使用保存的位置和尺寸。</li><li>文字、批注框大小、标记位置和操作均会自动保存。拖动标记可改变位置。在<b>标记定位</b>中选择<b>跟随元素</b>，标记会随元素移动。选择<b>固定在页面位置</b>，展开内容时标记的页面坐标保持不变，滚动时标记随页面移动。如有红色警告，请<b>重新放置</b>标记或选择新的操作目标。</li></ol>'
       )
     ],
     [
@@ -3225,8 +3295,8 @@ function guideContent() {
     [
       L('Present in two windows', '使用两个窗口演示'),
       L(
-        '<p>Choose <b>Present</b>, allow the audience pop-up, and move it to the second display. Each session starts with a fresh copy of the project page. The sidebar closes. In the presenter window, click a pin to open or fold just that note. Several notes can stay open beside different parts of the page. Your saved operations can also open and fold them during the talk.</p><p>The audience sees the page, including control changes and scrolling. Pins and notes stay in the presenter window. End the session to return to editing and change a note’s text, position, or operations.</p>',
-        '<p>选择<b>开始演示</b>并允许打开观众窗口，将它移到第二块屏幕上。每次开始演示时都会重新载入项目页面的初始状态。演讲者窗口会收起侧栏。单击一个编号标记，就能展开或收起对应的批注，其他批注保持各自的状态。可以同时阅读位于页面不同位置的多条批注，也可以通过已保存的操作自动展开或收起它们。</p><p>观众可以看到页面、控件变化和滚动位置。编号标记和批注文字仅在演讲者窗口中显示。结束演示即可返回编辑模式，修改批注文字、位置或触发操作。</p>'
+        '<p>Choose <b>Present</b>, allow the audience pop-up, and move it to the second display. Each session starts with a fresh copy of the project page. The sidebar closes. In the presenter window, click a pin to open or fold just that note. Several notes can stay open beside different parts of the page. Your saved operations can also open and fold them during the talk.</p><p>Beside the timer, choose <b>Laser pointer</b> and point at the slide. Choose <b>Magnifier</b> and move the pointer over the slide. Both windows show a circular lens with 2× magnification. Click anywhere to dismiss it. That click only closes the lens.</p><p>The audience sees the page, including control changes and scrolling. Pins and notes stay in the presenter window. End the session to return to editing and change a note’s text, position, or operations.</p>',
+        '<p>选择<b>开始演示</b>并允许打开观众窗口，将它移到第二块屏幕上。每次开始演示时都会重新载入项目页面的初始状态。演讲者窗口会收起侧栏。单击一个编号标记，就能展开或收起对应的批注，其他批注保持各自的状态。可以同时阅读位于页面不同位置的多条批注，也可以通过已保存的操作自动展开或收起它们。</p><p>点击计时器旁的<b>激光笔</b>，然后指向页面。点击<b>放大镜</b>后在页面上移动指针，两个窗口都会在指针周围显示两倍放大的圆形区域。点击任意位置即可关闭放大镜，此次点击仅用于关闭。</p><p>观众可以看到页面、控件变化和滚动位置。编号标记和批注文字仅在演讲者窗口中显示。结束演示即可返回编辑模式，修改批注文字、位置或触发操作。</p>'
       )
     ],
     [
@@ -3239,15 +3309,15 @@ function guideContent() {
     [
       L('Project files', '项目文件'),
       L(
-        '<p>The local launcher opens your configured library directly. If you open PresenTwin.html in the browser yourself, choose the folder containing settings.json. <b>Settings → Project folder</b> selects the folder containing projects.json. The default is projects/. Each annotation path is relative to that folder. Changes to notes save directly to the corresponding JSON file.</p><p>To move your library, copy the app, settings, catalog, annotations, and local page assets together. Open the launcher in the copied app folder. Reconnect sources outside it through the project card.</p>',
-        '<p>本地启动器会直接打开已配置的文稿库。如果自行在浏览器中打开 PresenTwin.html，请选择包含 settings.json 的文件夹。通过<b>设置 → 项目文件夹</b>可指定 projects.json 所在的目录，默认为 projects/。批注路径相对于该目录，批注修改会直接保存到对应的 JSON 文件。</p><p>迁移时，一并复制应用、设置、项目目录、批注和本地网页资源。在另一台电脑上，从复制后的应用文件夹运行启动器。对于文件夹外的来源，通过项目卡片重新连接。</p>'
+        '<p>The local launcher opens your configured library directly. If you open PresenTwin.html in the browser yourself, choose the folder containing PresenTwin.html. <b>Settings → Project folder</b> selects the folder containing projects.json. The default is projects/. Each annotation path is relative to that folder. Changes to notes save directly to the corresponding JSON file.</p><p>To move your library, copy the app, settings, catalog, annotations, and local page assets together. Open the launcher in the copied app folder. Reconnect sources outside it through the project card.</p>',
+        '<p>本地启动器会直接打开已配置的文稿库。如果自行在浏览器中打开 PresenTwin.html，请选择包含 PresenTwin.html 的文件夹。通过<b>设置 → 项目文件夹</b>可指定 projects.json 所在的目录，默认为 projects/。批注路径相对于该目录，批注修改会直接保存到对应的 JSON 文件。</p><p>迁移时，一并复制应用、设置、项目目录、批注和本地网页资源。在另一台电脑上，从复制后的应用文件夹运行启动器。对于文件夹外的来源，通过项目卡片重新连接。</p>'
       )
     ],
     [
       L('Page compatibility', '页面兼容性'),
       L(
-        '<p>For a multi-page talk, open the installed app, choose <b>Choose source folder</b>, and select the top-level entry. Relative chapter links, redirects, and scripts can load pages and assets within the folder.</p><p>For a single HTML page, folder import embeds local assets referenced by the markup or CSS, including classic scripts, stylesheets, images, and fonts. Bundle module dependencies, runtime requests, and responsive image sources into the page before import. Remote assets require a connection and permission from their server.</p><p>Imported pages run in an isolated frame. Embedded sites, storage inside the imported page, shadow DOM, audio, and protected media need a presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Browsers without the required capture APIs use periodic snapshots. CSS animation playback can vary between displays.</p>',
-        '<p>对于多页演示，请打开已安装的桌面应用，点击<b>选择来源文件夹</b>并指定顶层入口文件。相对链接、重定向和脚本可以加载文件夹内的页面及资源。</p><p>对于只有一个 HTML 页面的演示，应用会嵌入 HTML 或 CSS 直接引用的本地资源，包括普通脚本、样式表、图片和字体。请在导入前将模块依赖、运行时请求的资源和响应式图片资源打包到页面中。使用远程资源需要网络连接和资源服务器的许可。</p><p>导入的页面在隔离的框架中运行。嵌入式网站、导入页面内部的浏览器存储、影子 DOM、音频和受保护媒体需要单独适配。对于可读取的画布动画和视频，应用会将新画面直接发送到观众窗口。如果浏览器缺少所需的捕获功能，应用会定时发送快照。CSS 动画在两块屏幕上的播放进度可能有所差异。</p>'
+        '<p>For a multi-page talk, open the installed app, choose <b>Choose source folder</b>, and select the top-level entry. Relative chapter links, redirects, and scripts can load pages and assets within the folder.</p><p>In direct-browser mode, folder import embeds local assets referenced by the markup or CSS, including classic scripts, stylesheets, images, and fonts. Bundle module dependencies, runtime requests, and responsive image sources into the page before import. Remote assets require a connection and permission from their server.</p><p>Imported pages run in an isolated frame. Embedded sites, storage inside the imported page, shadow DOM, audio, and protected media need a presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Browsers without the required capture APIs use periodic snapshots. CSS animation playback can vary between displays.</p>',
+        '<p>对于多页演示，请打开已安装的桌面应用，点击<b>选择来源文件夹</b>并指定顶层入口文件。相对链接、重定向和脚本可以加载文件夹内的页面及资源。</p><p>直接在浏览器中导入文件夹时，应用会嵌入 HTML 或 CSS 直接引用的本地资源，包括普通脚本、样式表、图片和字体。请在导入前将模块依赖、运行时请求的资源和响应式图片资源打包到页面中。使用远程资源需要网络连接和资源服务器的许可。</p><p>导入的页面在隔离的框架中运行。嵌入式网站、导入页面内部的浏览器存储、影子 DOM、音频和受保护媒体需要单独适配。对于可读取的画布动画和视频，应用会将新画面直接发送到观众窗口。如果浏览器缺少所需的捕获功能，应用会定时发送快照。CSS 动画在两块屏幕上的播放进度可能有所差异。</p>'
       )
     ]
   ];
@@ -3260,9 +3330,9 @@ function guideContent() {
 }
 
 // This channel carries only readable pixels between the two isolated page frames.
-function presenterMedia(port) {
+function presenterMedia(port, sources = new Map()) {
   const ids = new WeakMap();
-  const sources = new Map();
+  const lenses = new Map();
   const active = new Map();
   const failed = new WeakMap();
   let serial = 0;
@@ -3361,6 +3431,11 @@ function presenterMedia(port) {
     }
   };
   return {
+    attachLens(name, port) {
+      lenses.get(name)?.close();
+      if (port) lenses.set(name, presenterMedia(port, sources));
+      else lenses.delete(name);
+    },
     mark(element, clone) {
       if (failed.get(element) === (element.srcObject || element.currentSrc || '') || typeof createImageBitmap !== 'function') return false;
       if (element instanceof HTMLVideoElement) {
@@ -3386,6 +3461,8 @@ function presenterMedia(port) {
       }
     },
     close() {
+      for (const lens of lenses.values()) lens.close();
+      lenses.clear();
       for (const id of active.keys()) stop(id);
       port.close();
     }
@@ -3558,8 +3635,460 @@ function audienceAnimations() {
   };
 }
 
+// Both windows position tools in slide coordinates, before fitting to the display.
+const toolStyles = `
+.tool-content, .lens-scene, .lens-copy { position: absolute; inset: 0; }
+.laser-dot {
+  position: absolute; z-index: 1; pointer-events: none;
+  width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: #fa2644; border: 2px solid white; box-shadow: 0 0 0 1px #922138, 0 0 10px #ff314c;
+}
+.laser-dot[hidden] { display: none; }
+.lens-scene { z-index: 1; pointer-events: none; }
+.lens-copy { clip-path: circle(var(--radius) at var(--x) var(--y)); }
+.lens-copy iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none;
+  transform: scale(2); transform-origin: var(--x) var(--y); }
+.lens-scene::after { content: ''; position: absolute; left: var(--x); top: var(--y);
+  width: calc(2 * var(--radius)); aspect-ratio: 1; box-sizing: border-box;
+  transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid white;
+  box-shadow: 0 0 0 1px #26332c, 0 2px 8px #17231f55; }`;
+
+function paintPresentationTools(dot, point) {
+  dot.hidden = !point;
+  if (point) {
+    dot.style.left = point.x * 100 + '%';
+    dot.style.top = point.y * 100 + '%';
+  }
+}
+
+// Use the same script-free slide mirror and media as the audience. Only the
+// clipped copy scales. Moving the lens only updates its compositor geometry.
+function createPresentationLens(slide, mirrorHtml, connectMedia) {
+  let scene, iframe, frame, center, ready = false, painted = false, generation;
+  function paint(nextFrame) {
+    if (!scene || !nextFrame) return;
+    frame = nextFrame;
+    if (!ready) return;
+    if (generation !== frame.mediaGeneration) {
+      generation = frame.mediaGeneration;
+      if (generation) {
+        const channel = new MessageChannel();
+        connectMedia(channel.port1, generation);
+        iframe.contentWindow.postMessage({pt:'media-port', generation}, '*', [channel.port2]);
+      }
+    }
+    scene.style.setProperty('--radius', Math.min(frame.width, frame.height) * 0.16 + 'px');
+    iframe.contentWindow.postMessage({pt:'paint', frame, confirm:!painted}, '*');
+  }
+  return {
+    paint,
+    ready(event) {
+      if (!iframe || event.source !== iframe.contentWindow) return false;
+      if (event.data?.pt === 'mirror-ready') {
+        ready = true;
+        paint(frame);
+      } else if (event.data?.pt === 'mirror-painted') {
+        painted = true;
+        scene.style.visibility = center ? 'visible' : 'hidden';
+      }
+      return true;
+    },
+    show(active, point, currentFrame) {
+      if (!active) {
+        if (scene) {
+          if (generation) connectMedia(null, generation);
+          scene.remove();
+          scene = iframe = frame = center = generation = null;
+          ready = painted = false;
+        }
+        return;
+      }
+      if (!scene) {
+        scene = document.createElement('div');
+        scene.className = 'lens-scene';
+        scene.setAttribute('aria-hidden', 'true');
+        scene.style.visibility = 'hidden';
+        scene.innerHTML = '<div class="lens-copy"><iframe tabindex="-1" sandbox="allow-scripts"></iframe></div>';
+        iframe = scene.querySelector('iframe');
+        iframe.srcdoc = mirrorHtml;
+        frame = currentFrame;
+        slide.append(scene);
+      }
+      center = point;
+      if (point) {
+        scene.style.setProperty('--x', point.x * 100 + '%');
+        scene.style.setProperty('--y', point.y * 100 + '%');
+      }
+      scene.style.visibility = point && painted ? 'visible' : 'hidden';
+    }
+  };
+}
+
+let laserEnabled = false, laserPoint = null, magnifying = false, lensCenter = null, presenterLens;
+function connectLensMedia(name, port, generation) {
+  if (generation !== mediaGeneration || !live || (port && !magnifying)) {
+    port?.close();
+    return;
+  }
+  $('#stage').contentWindow.postMessage({pt:'lens-media', documentId:stageDocumentId, name, generation}, '*', port ? [port] : []);
+}
+function publishPresentationTools() {
+  paintPresentationTools($('.laser-dot'), laserPoint);
+  presenterLens.show(magnifying, lensCenter, lastFrame);
+  if (live && audience && !audience.closed)
+    audience.postMessage({pt:'audience-tools', magnifying, center:lensCenter, point:laserPoint}, '*');
+}
+function resetPresentationTools() {
+  laserEnabled = magnifying = false;
+  laserPoint = lensCenter = null;
+  $('#zoom-target').hidePopover();
+  publishPresentationTools();
+}
+function renderPresentationTools() {
+  const group = $('#presentation-tools'), laser = $('#laser-tool'), zoom = $('#zoom-tool');
+  group.hidden = !live;
+  group.setAttribute('aria-label', L('Presentation tools', '演示工具'));
+  laser.title = L('Laser pointer', '激光笔');
+  laser.setAttribute('aria-label', laser.title);
+  laser.setAttribute('aria-pressed', String(laserEnabled));
+  zoom.setAttribute('aria-label', L('Magnifier', '放大镜'));
+  zoom.title = L('Magnifier · move to enlarge 2×, click anywhere to close', '放大镜 · 移动指针可放大两倍，点击任意位置关闭');
+  zoom.setAttribute('aria-pressed', String(magnifying));
+  $('#zoom-target').setAttribute('aria-label', L('Click anywhere to close the magnifier', '点击任意位置关闭放大镜'));
+}
+function closeMagnifier() {
+  if (!magnifying) return;
+  magnifying = false;
+  lensCenter = null;
+  $('#zoom-target').hidePopover();
+  renderPresentationTools();
+  publishPresentationTools();
+}
+function bindPresentationTools() {
+  const slide = $('.presentation-page'), target = $('#zoom-target');
+  presenterLens = createPresentationLens(slide, mirrorDocument(), (port, generation) => connectLensMedia('presenter', port, generation));
+  $('.editor').addEventListener('pointermove', e => {
+    if (laserPoint && e.target.id !== 'stage') {
+      laserPoint = null;
+      publishPresentationTools();
+    }
+  }, true);
+  $('#laser-tool').onclick = () => {
+    laserEnabled = !laserEnabled;
+    laserPoint = null;
+    stageMessage({pt:'laser', enabled:laserEnabled});
+    renderPresentationTools();
+    publishPresentationTools();
+  };
+  $('#zoom-tool').onclick = () => {
+    magnifying = true;
+    laserPoint = null;
+    target.showPopover();
+    target.focus({preventScroll:true});
+    renderPresentationTools();
+    publishPresentationTools();
+  };
+  target.onpointermove = e => {
+    const rect = slide.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width, y = (e.clientY - rect.top) / rect.height;
+    lensCenter = x >= 0 && x <= 1 && y >= 0 && y <= 1 ? {x, y} : null;
+    publishPresentationTools();
+  };
+  target.onpointerleave = () => {
+    lensCenter = null;
+    publishPresentationTools();
+  };
+  // Keep the shield up through release. Removing it on press could send the
+  // release or the ensuing click to a control underneath.
+  target.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); };
+  target.oncontextmenu = e => e.preventDefault();
+  target.onclick = target.onauxclick = e => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeMagnifier();
+  };
+  target.onkeydown = e => {
+    if (['Escape', 'Enter', ' '].includes(e.key)) {
+      e.preventDefault();
+      closeMagnifier();
+    }
+  };
+}
+
+// Runs in the presenter iframe. The detached copy contains only audience content.
+function createFrameCapture(pageUrl) {
+  let copy, html, dirty = true, focused;
+  let elements = new WeakMap(), controls = [], pixels = [], scrollTargets = new Set();
+  function attribute(el, name, value) {
+    if (el.getAttribute(name) === value) return;
+    if (value === null) el.removeAttribute(name);
+    else el.setAttribute(name, value);
+    dirty = true;
+  }
+  let previousMotion = new Map();
+  function rebuild() {
+    copy = document.documentElement.cloneNode(true);
+    elements = new WeakMap();
+    controls = [];
+    pixels = [];
+    scrollTargets = new Set();
+    previousMotion.clear();
+    focused = null;
+    const originals = [document.documentElement, ...document.documentElement.querySelectorAll('*')];
+    const clones = [copy, ...copy.querySelectorAll('*')];
+    originals.forEach((el, i) => {
+      const clone = clones[i];
+      elements.set(el, {clone, index:i});
+      if (el !== document.scrollingElement && (el.scrollLeft || el.scrollTop)) scrollTargets.add(el);
+      if (el.matches('input,textarea,option')) controls.push([el, clone]);
+      if (el.matches('canvas,video')) pixels.push([el, clone]);
+      for (const a of Array.from(clone.attributes)) {
+        if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) clone.removeAttribute(a.name);
+      }
+    });
+    copy.querySelectorAll('script,base,iframe,object,embed,meta[http-equiv],link[rel="preload"],link[rel="modulepreload"]').forEach(el => el.remove());
+    if (pageUrl && /^https?:\/\//i.test(document.baseURI)) {
+      const base = document.createElement('base');
+      base.href = document.baseURI;
+      copy.querySelector('head').prepend(base);
+    }
+    dirty = true;
+  }
+  function updatePixels(el, clone, media) {
+    const marker = clone.getAttribute('data-presentwin-media');
+    if (media?.mark(el, clone)) {
+      if (marker !== clone.getAttribute('data-presentwin-media')) dirty = true;
+      return;
+    }
+    attribute(clone, 'data-presentwin-media', null);
+    try {
+      let canvas = el;
+      if (el instanceof HTMLVideoElement) {
+        if (!el.videoWidth) return;
+        canvas = document.createElement('canvas');
+        canvas.width = el.videoWidth;
+        canvas.height = el.videoHeight;
+        canvas.getContext('2d').drawImage(el, 0, 0);
+      }
+      const data = canvas.toDataURL();
+      const background = 'url("' + data + '")';
+      if (clone.style.backgroundImage !== background) {
+        clone.style.backgroundImage = background;
+        clone.style.backgroundSize = '100% 100%';
+        dirty = true;
+      }
+      if (el instanceof HTMLVideoElement) attribute(clone, 'poster', data);
+    } catch { /* The browser may deny pixel access. */ }
+  }
+  return {
+    invalidate() { copy = null; },
+    scroll(el) {
+      if (el instanceof Element && el !== document.scrollingElement) scrollTargets.add(el);
+    },
+    read(animated, media) {
+      if (!copy) rebuild();
+      for (const el of previousMotion.keys()) {
+        if (!animated.has(el) && elements.has(el)) attribute(elements.get(el).clone, 'data-presentwin-motion', null);
+      }
+      for (const [el,id] of animated) {
+        if (previousMotion.get(el) !== id && elements.has(el)) attribute(elements.get(el).clone, 'data-presentwin-motion', String(id));
+      }
+      previousMotion = animated;
+      for (const [el, clone] of controls) {
+        if (el instanceof HTMLInputElement) {
+          attribute(clone, 'value', el.type === 'password' ? '' : el.value);
+          attribute(clone, 'checked', el.checked ? '' : null);
+        } else if (el instanceof HTMLOptionElement) attribute(clone, 'selected', el.selected ? '' : null);
+        else if (clone.textContent !== el.value) {
+          clone.textContent = el.value;
+          dirty = true;
+        }
+      }
+      const active = document.activeElement;
+      const next = active !== document.body && elements.get(active)?.clone;
+      if (next !== focused) {
+        if (focused) attribute(focused, 'data-presentwin-focus', null);
+        if (next) attribute(next, 'data-presentwin-focus', '');
+        focused = next;
+      }
+      const scrolls = [];
+      for (const el of scrollTargets) {
+        const ref = elements.get(el);
+        if (ref && (el.scrollLeft || el.scrollTop)) {
+          attribute(ref.clone, 'data-presentwin-scroll', String(ref.index));
+          scrolls.push(['[data-presentwin-scroll="' + ref.index + '"]', el.scrollLeft, el.scrollTop]);
+        } else scrollTargets.delete(el);
+      }
+      for (const [el, clone] of pixels) updatePixels(el, clone, media);
+      media?.prune();
+      if (dirty) html = copy.outerHTML;
+      dirty = false;
+      return {html, scrolls};
+    }
+  };
+}
+
+function audienceBridge(createMedia, createAnimations) {
+  const syncAnimations = createAnimations();
+  let media, channelGeneration, frameGeneration;
+  // Patch changed nodes so form controls, images and CSS animations survive ordinary updates.
+  function patch(current, next) {
+    if (!current.isEqualNode(next)) {
+      if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
+        current.replaceWith(document.importNode(next, true));
+        return;
+      }
+      if (next.nodeType !== 1) {
+        current.nodeValue = next.nodeValue;
+        return;
+      }
+      for (const attr of Array.from(current.attributes))
+        if (!next.hasAttribute(attr.name)) current.removeAttribute(attr.name);
+      for (const attr of next.attributes)
+        if (current.getAttribute(attr.name) !== attr.value)
+          current.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
+      const children = Array.from(current.childNodes);
+      Array.from(next.childNodes).forEach((child, i) => {
+        if (children[i]) patch(children[i], child);
+        else current.append(document.importNode(child, true));
+      });
+      children.slice(next.childNodes.length).forEach((node) => node.remove());
+    }
+  }
+  let scrolled = [], paintedHtml;
+  addEventListener('message', (e) => {
+    if (e.source !== parent) return;
+    if (e.data?.pt === 'media-port' && e.ports[0]) {
+      media?.close();
+      media = createMedia(e.ports[0]);
+      channelGeneration = e.data.generation;
+      if (channelGeneration === frameGeneration) media.sync();
+      return;
+    }
+    if (e.data?.pt !== 'paint') return;
+    const frame = e.data.frame;
+    const nextScrolls = new Set(frame.scrolls.map(([selector]) => selector));
+    for (const selector of scrolled) {
+      if (!nextScrolls.has(selector)) document.querySelector(selector)?.scrollTo(0, 0);
+    }
+    if (paintedHtml !== frame.html) {
+      const dom = new DOMParser().parseFromString(frame.html, 'text/html');
+      patch(document.documentElement, dom.documentElement);
+      paintedHtml = frame.html;
+    }
+    if (frameGeneration !== frame.mediaGeneration) syncAnimations([]);
+    syncAnimations(frame.tracks || []);
+    frameGeneration = frame.mediaGeneration;
+    if (channelGeneration === frameGeneration) media?.sync();
+    const focus = document.querySelector('[data-presentwin-focus]');
+    if (focus) { if (focus !== document.activeElement) focus.focus?.({ preventScroll: true }); }
+    else if (!focus && document.activeElement !== document.body) document.activeElement?.blur?.();
+    scrollTo({ left: frame.x, top: frame.y, behavior: 'instant' });
+    for (const [selector, x, y] of frame.scrolls) {
+      try {
+        document.querySelector(selector)?.scrollTo({ left: x, top: y, behavior: 'instant' });
+      } catch {}
+    }
+    scrolled = frame.scrolls.map((s) => s[0]);
+    if (e.data.confirm) parent.postMessage({pt:'mirror-painted'}, '*');
+  });
+  parent.postMessage({ pt: 'mirror-ready' }, '*');
+}
+
+// The audience shell receives page frames only. It never loads the project library.
+function audienceShell(paintTools, createLens) {
+  const slide = document.querySelector('#slide');
+  const view = document.querySelector('iframe');
+  const lens = createLens(slide, view.srcdoc, (port, generation) => {
+    opener?.postMessage({pt:'audience-lens-media', generation}, '*', port ? [port] : []);
+  });
+  let magnifying = false;
+  addEventListener('click', e => {
+    if (magnifying) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      opener?.postMessage({pt:'dismiss-magnifier'}, '*');
+    }
+  }, true);
+  let frame,
+    ready = false;
+  function paint() {
+    if (!frame || !ready) return;
+    const scale = Math.min(innerWidth / frame.width, innerHeight / frame.height);
+    slide.style.width = frame.width + 'px';
+    slide.style.height = frame.height + 'px';
+    slide.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
+    view.contentWindow.postMessage({ pt: 'paint', frame }, '*');
+    document.querySelector('p').hidden = true;
+  }
+  addEventListener('message', (e) => {
+    if (lens.ready(e)) return;
+    if (e.source === view.contentWindow && e.data?.pt === 'mirror-ready') {
+      ready = true;
+      opener?.postMessage({ pt: 'audience-ready' }, '*');
+      paint();
+    }
+    if (e.source !== opener) return;
+    if (e.data?.pt === 'media-port' && e.ports[0]) {
+      if (ready) view.contentWindow.postMessage(e.data, '*', [e.ports[0]]);
+      else e.ports[0].close();
+      return;
+    }
+    if (e.data?.pt === 'audience-language') {
+      const zh = e.data.language === 'zh-CN';
+      document.documentElement.lang = zh ? 'zh-CN' : 'en';
+      document.title = 'PresenTwin · ' + (zh ? '观众窗口' : 'Audience');
+      document.querySelector('p').textContent = zh
+        ? '正在连接演讲者窗口…'
+        : 'Connecting to the presenter…';
+      view.title = zh ? '观众演示页面' : 'Audience presentation';
+      return;
+    }
+    if (e.data?.pt === 'audience-tools') {
+      paintTools(slide.querySelector('.laser-dot'), e.data.point);
+      magnifying = e.data.magnifying;
+      lens.show(magnifying, e.data.center, frame);
+      return;
+    }
+    if (e.data?.pt !== 'audience-frame') return;
+    frame = e.data.frame;
+    lens.paint(frame);
+    paint();
+  });
+  addEventListener('resize', paint);
+  addEventListener('pagehide', () => opener?.postMessage({ pt: 'audience-left' }, '*'));
+}
+function mirrorDocument() {
+  const nonce = newId();
+  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src &#39;nonce-' +
+    nonce +
+    '&#39;; object-src &#39;none&#39;; frame-src &#39;none&#39;; form-action &#39;none&#39;"><script nonce="' +
+    nonce +
+    '">(' +
+    audienceBridge.toString() +
+    ')(' + audienceMedia.toString() + ',' + audienceAnimations.toString() + ')<\/script>';
+}
+function audienceDocument() {
+  const child = mirrorDocument();
+  return (
+    '<!doctype html><html lang="' +
+    language +
+    '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PresenTwin · ' +
+    L('Audience', '观众窗口') +
+    '</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#11171a;color:white;font:16px system-ui}p{position:absolute;inset:45% 0;text-align:center}#slide{position:absolute;left:50%;top:50%;overflow:clip}iframe{display:block;width:100%;height:100%;border:0;pointer-events:none;background:white}' + toolStyles + '</style><body><p>' +
+    L('Connecting to the presenter…', '正在连接演讲者窗口…') +
+    '</p><div id="slide"><div class="tool-content"><iframe tabindex="-1" sandbox="allow-scripts" title="' +
+    L('Audience presentation', '观众演示页面') +
+    '" srcdoc="' +
+    escapeHtml(child) +
+    '"></iframe><div class="laser-dot" aria-hidden="true" hidden></div></div></div><script>(' +
+    audienceShell.toString() +
+    ')(' + paintPresentationTools.toString() + ',' + createPresentationLens.toString() + ')<\/script></body></html>'
+  );
+}
+
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pageKey) {
+function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pageKey, createCapture) {
   if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
@@ -3571,10 +4100,32 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     lastPins = '';
   const documentId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, documentId, ...fields }, '*');
+  const capture = createCapture(pageUrl);
+  let lastHtml;
   const motion = createAnimations(() => {
     clearTimeout(timer);
     snapshot();
   });
+  let laserEnabled = false, laserFrame = 0, laserPosition = null;
+  function trackLaser(event) {
+    if (!live || !laserEnabled) return;
+    laserPosition = {x:event.clientX / innerWidth, y:event.clientY / innerHeight};
+    if (!laserFrame) laserFrame = requestAnimationFrame(() => {
+      laserFrame = 0;
+      if (live && laserEnabled && laserPosition) send('laser', {...laserPosition, session});
+    });
+  }
+  function clearLaser() {
+    if (laserPosition && live && laserEnabled) send('laser', {session});
+    laserPosition = null;
+  }
+  addEventListener('pointermove', trackLaser, true);
+  addEventListener('pointerdown', trackLaser, true);
+  addEventListener('pointerout', e => { if (!e.relatedTarget) clearLaser(); }, true);
+  for (const type of ['pointerup','pointercancel'])
+    addEventListener(type, e => { if (e.pointerType === 'touch') clearLaser(); }, true);
+  addEventListener('blur', clearLaser);
+
   function find(selector) {
     try {
       return selector ? document.querySelector(selector) : null;
@@ -3698,79 +4249,14 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
       // Crossing an iframe in a single pointer move can omit the outgoing event.
       if (hovered.size) updateHover(new Set([...hovered].filter(s=>resolved.get(s)?.matches(':hover'))));
     }
-    const copy = document.documentElement.cloneNode(true);
-    const originals = document.documentElement.querySelectorAll('*');
-    const clones = copy.querySelectorAll('*');
-    const {tracks, targets: animatedTargets} = motion.capture();
-    const markMotion = (el, clone) => {
-      if (animatedTargets.has(el)) clone.setAttribute('data-presentwin-motion', animatedTargets.get(el));
-    };
-    markMotion(document.documentElement, copy);
-    const scrolls = [];
-    originals.forEach((el, i) => {
-      const clone = clones[i];
-      markMotion(el, clone);
-      if (el !== document.scrollingElement && (el.scrollTop || el.scrollLeft)) {
-        clone.setAttribute('data-presentwin-scroll', String(i));
-        scrolls.push(['[data-presentwin-scroll="' + i + '"]', el.scrollLeft, el.scrollTop]);
-      }
-      if (el === document.activeElement && el !== document.body)
-        clone.setAttribute('data-presentwin-focus', '');
-      if (el instanceof HTMLInputElement) {
-        clone.setAttribute('value', el.type === 'password' ? '' : el.value);
-        clone.toggleAttribute('checked', el.checked);
-      } else if (el instanceof HTMLTextAreaElement) clone.textContent = el.value;
-      else if (el instanceof HTMLOptionElement) clone.toggleAttribute('selected', el.selected);
-      else if (el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement) {
-        if (media?.mark(el, clone)) return;
-        try {
-          let canvas = el;
-          if (el instanceof HTMLVideoElement) {
-            if (!el.videoWidth) return;
-            canvas = document.createElement('canvas');
-            canvas.width = el.videoWidth;
-            canvas.height = el.videoHeight;
-            canvas.getContext('2d').drawImage(el, 0, 0);
-          }
-          clone.style.backgroundImage = 'url("' + canvas.toDataURL() + '")';
-          clone.style.backgroundSize = '100% 100%';
-          if (el instanceof HTMLVideoElement) clone.setAttribute('poster', canvas.toDataURL());
-        } catch {
-          /* Cross-origin media may disallow pixel access. */
-        }
-      }
-    });
-    media?.prune();
-    // Strip active content before transporting the visible document.
-    copy
-      .querySelectorAll(
-        'script,base,iframe,object,embed,meta[http-equiv],link[rel="preload"],link[rel="modulepreload"]'
-      )
-      .forEach((el) => el.remove());
-    if (pageUrl && /^https?:\/\//i.test(document.baseURI)) {
-      const base = document.createElement('base');
-      base.href = document.baseURI;
-      copy.querySelector('head').prepend(base);
-    }
-    for (const el of [copy, ...copy.querySelectorAll('*')]) {
-      for (const a of Array.from(el.attributes)) {
-        if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
-      }
-    }
-    const frame = {
-      mediaGeneration,
-      html: copy.outerHTML,
-      tracks,
-      x: scrollX,
-      y: scrollY,
-      scrolls,
-      width: innerWidth,
-      height: innerHeight
-    };
-    const encoded = JSON.stringify(frame);
-    if (encoded !== lastFrame) {
+    const {tracks, targets} = motion.capture();
+    const {html, scrolls} = capture.read(targets, media);
+    const state = {mediaGeneration, tracks, scrolls, x:scrollX, y:scrollY, width:innerWidth, height:innerHeight};
+    const encoded = JSON.stringify(state);
+    if (html !== lastHtml || encoded !== lastFrame) {
+      lastHtml = html;
       lastFrame = encoded;
-      send('frame', { frame });
+      send('frame', {frame:{...state, html}});
     }
   }
   function schedule() {
@@ -4066,6 +4552,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     'scroll',
     e => {
       const node = e.target === document ? document.scrollingElement : e.target;
+      capture.scroll(node);
       const subscriptions = stateTargets.get(node);
       if (live && subscriptions) observeConditions(subscriptions);
       schedule();
@@ -4131,6 +4618,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     for (const key of heldKeys) releaseKey(key);
   });
   function referencesChanged() {
+    capture.invalidate();
     referencesDirty = true;
     sampleDirty = true;
     schedule();
@@ -4139,7 +4627,19 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
     if (e.source !== parent || e.data?.documentId !== documentId) return;
+    if (e.data.pt === 'lens-media') {
+      const port = e.ports[0];
+      if (media && e.data.generation === mediaGeneration) media.attachLens(e.data.name, port);
+      else port?.close();
+      return;
+    }
+    if (e.data.pt === 'laser') {
+      laserEnabled = e.data.enabled;
+      laserPosition = null;
+      return;
+    }
     if (e.data.pt === 'leave-hover') {
+      clearLaser();
       pointerInside = false;
       if (live) updateHover(new Set());
       return;
@@ -4207,9 +4707,11 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    laserEnabled = live && e.data.laserEnabled;
     watchAppearance();
     motion.live(live);
     if (mediaGeneration !== e.data.mediaGeneration) {
+      capture.invalidate();
       mediaGeneration = e.data.mediaGeneration;
       media?.close();
       media = null;
@@ -4269,69 +4771,6 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
   else initialize();
 }
 
-function audienceBridge(createMedia, createAnimations) {
-  const syncAnimations = createAnimations();
-  let media, channelGeneration, frameGeneration;
-  // Patch changed nodes so form controls, images and CSS animations survive ordinary updates.
-  function patch(current, next) {
-    if (!current.isEqualNode(next)) {
-      if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
-        current.replaceWith(document.importNode(next, true));
-        return;
-      }
-      if (next.nodeType !== 1) {
-        current.nodeValue = next.nodeValue;
-        return;
-      }
-      for (const attr of Array.from(current.attributes))
-        if (!next.hasAttribute(attr.name)) current.removeAttribute(attr.name);
-      for (const attr of next.attributes)
-        if (current.getAttribute(attr.name) !== attr.value)
-          current.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
-      const children = Array.from(current.childNodes);
-      Array.from(next.childNodes).forEach((child, i) => {
-        if (children[i]) patch(children[i], child);
-        else current.append(document.importNode(child, true));
-      });
-      children.slice(next.childNodes.length).forEach((node) => node.remove());
-    }
-  }
-  let scrolled = [];
-  addEventListener('message', (e) => {
-    if (e.source !== parent) return;
-    if (e.data?.pt === 'media-port' && e.ports[0]) {
-      media?.close();
-      media = createMedia(e.ports[0]);
-      channelGeneration = e.data.generation;
-      if (channelGeneration === frameGeneration) media.sync();
-      return;
-    }
-    if (e.data?.pt !== 'paint') return;
-    const frame = e.data.frame;
-    const dom = new DOMParser().parseFromString(frame.html, 'text/html');
-    const nextScrolls = new Set(frame.scrolls.map(([selector]) => selector));
-    for (const selector of scrolled) {
-      if (!nextScrolls.has(selector)) document.querySelector(selector)?.scrollTo(0, 0);
-    }
-    patch(document.documentElement, dom.documentElement);
-    if (frameGeneration !== frame.mediaGeneration) syncAnimations([]);
-    syncAnimations(frame.tracks || []);
-    frameGeneration = frame.mediaGeneration;
-    if (channelGeneration === frameGeneration) media?.sync();
-    const focus = document.querySelector('[data-presentwin-focus]');
-    if (focus && focus !== document.activeElement) focus.focus?.({ preventScroll: true });
-    else if (!focus && document.activeElement !== document.body) document.activeElement?.blur?.();
-    scrollTo({ left: frame.x, top: frame.y, behavior: 'instant' });
-    for (const [selector, x, y] of frame.scrolls) {
-      try {
-        document.querySelector(selector)?.scrollTo({ left: x, top: y, behavior: 'instant' });
-      } catch {}
-    }
-    scrolled = frame.scrolls.map((s) => s[0]);
-  });
-  parent.postMessage({ pt: 'mirror-ready' }, '*');
-}
-
 function stageDocument(html, pageUrl, folderBase, pageKey = '') {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   if (pageUrl) {
@@ -4351,79 +4790,9 @@ function stageDocument(html, pageUrl, folderBase, pageKey = '') {
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
     ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
     ',' + presenterAnimations.toString() + ',' + JSON.stringify(pageKey).replace(/</g, '\\u003c') +
-    ')';
+    ',' + createFrameCapture.toString() + ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
-}
-
-// The audience shell receives page frames only. It never loads the project library.
-function audienceShell() {
-  const view = document.querySelector('iframe');
-  let frame,
-    ready = false;
-  function paint() {
-    if (!frame || !ready) return;
-    const scale = Math.min(innerWidth / frame.width, innerHeight / frame.height);
-    view.style.width = frame.width + 'px';
-    view.style.height = frame.height + 'px';
-    view.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
-    view.contentWindow.postMessage({ pt: 'paint', frame }, '*');
-    document.querySelector('p').hidden = true;
-  }
-  addEventListener('message', (e) => {
-    if (e.source === view.contentWindow && e.data?.pt === 'mirror-ready') {
-      ready = true;
-      opener?.postMessage({ pt: 'audience-ready' }, '*');
-      paint();
-    }
-    if (e.source !== opener) return;
-    if (e.data?.pt === 'media-port' && e.ports[0]) {
-      if (ready) view.contentWindow.postMessage(e.data, '*', [e.ports[0]]);
-      else e.ports[0].close();
-      return;
-    }
-    if (e.data?.pt === 'audience-language') {
-      const zh = e.data.language === 'zh-CN';
-      document.documentElement.lang = zh ? 'zh-CN' : 'en';
-      document.title = 'PresenTwin · ' + (zh ? '观众窗口' : 'Audience');
-      document.querySelector('p').textContent = zh
-        ? '正在连接演讲者窗口…'
-        : 'Connecting to the presenter…';
-      view.title = zh ? '观众演示页面' : 'Audience presentation';
-      return;
-    }
-    if (e.data?.pt !== 'audience-frame') return;
-    frame = e.data.frame;
-    paint();
-  });
-  addEventListener('resize', paint);
-  addEventListener('pagehide', () => opener?.postMessage({ pt: 'audience-left' }, '*'));
-}
-function audienceDocument() {
-  const nonce = newId();
-  const child =
-    '<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src &#39;nonce-' +
-    nonce +
-    '&#39;; object-src &#39;none&#39;; frame-src &#39;none&#39;; form-action &#39;none&#39;"><script nonce="' +
-    nonce +
-    '">(' +
-    audienceBridge.toString() +
-    ')(' + audienceMedia.toString() + ',' + audienceAnimations.toString() + ')<\/script>';
-  return (
-    '<!doctype html><html lang="' +
-    language +
-    '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PresenTwin · ' +
-    L('Audience', '观众窗口') +
-    '</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#11171a;color:white;font:16px system-ui}p{position:absolute;inset:45% 0;text-align:center}iframe{position:absolute;left:50%;top:50%;border:0;pointer-events:none;background:white}</style><body><p>' +
-    L('Connecting to the presenter…', '正在连接演讲者窗口…') +
-    '</p><iframe tabindex="-1" sandbox="allow-scripts" title="' +
-    L('Audience presentation', '观众演示页面') +
-    '" srcdoc="' +
-    escapeHtml(child) +
-    '"></iframe><script>(' +
-    audienceShell.toString() +
-    ')()<\/script></body></html>'
-  );
 }
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -4434,11 +4803,7 @@ let projects = [],
   section = 'all',
   query = '',
   sort = 'recent';
-let toastTimer,
-  audience = null,
-  live = false,
-  stageReady = false,
-  lastFrame = null;
+let toastTimer;
 const safe = escapeHtml;
 function tell(message) {
   $('#toast').textContent = message;
@@ -4595,7 +4960,7 @@ async function cardAction(e) {
       const row = requireRow(rows, p.id);
       row.favorite = !row.favorite;
     });
-    await refresh();
+    await refresh(null);
     renderLibrary();
     return;
   }
@@ -4610,7 +4975,7 @@ async function cardAction(e) {
       L('Delete project', '删除项目'),
       async () => {
         await updateCatalog(rows => rows.splice(rows.indexOf(requireRow(rows, p.id)), 1));
-        await refresh();
+        await refresh(null);
         renderLibrary();
       },
       L('confirm delete', '确认删除')
@@ -4642,156 +5007,21 @@ function confirmAction(title, description, button, action, phrase = '') {
   });
 }
 
-let activeNote = '',
-  draft = null,
-  pins = new Map(),
-  placement = null,
-  locating = null,
-  picking = false,
-  drag = null;
-let layoutObserver,
-  targetNames = new Map();
-let sidebarOpen = true,
-  expanded = new Set();
-let editExpanded = new Set();
-function initialNoteState(notes) {
-  return new Set(notes.filter(visibleInitially).map(note => note.id));
-}
-let stageDocumentId = '', chapterPreview = null;
+// Presenter session and audience window lifecycle.
+let audience = null, live = false, stageReady = false, lastFrame = null;
+let liveOperations;
 let operationSession = '';
+let presentationStartedAt = 0;
 let mediaGeneration = '';
 const conditionHistory = new Map();
-let pickIndex = -1,
-  pinViewport = null;
-function openEditor(project, html, pageUrl, preview) {
-  selected = project;
-  chapterPreview = preview;
-  stageDocumentId = '';
-  targetNames = new Map();
-  live = false;
-  stageReady = false;
-  lastFrame = null;
-  draft = null;
-  placement = null;
-  drag = null;
-  locating = null;
-  picking = false;
-  pins = new Map();
-  pinViewport = null;
-  activeNote = '';
-  sidebarOpen = !matchMedia('(max-width: 760px)').matches;
-  noteWrites = new Map();
-  editExpanded = initialNoteState(project.notes);
-  expanded = new Set();
-  pickIndex = -1;
-  app.innerHTML = `<main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
-    <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}
-    <button type="button" class="btn" id="project-settings"></button><button type="button" class="btn" id="assign-older" hidden></button></aside>
-    <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
-    <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
-    <div class="editor-guidance"><div id="operation-help" hidden></div></div>
-    <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn" id="rearrange-notes"></button><button class="btn primary" id="session"></button></div></div>
-    <section class="stage-wrap"><div class="stage-box"><div class="presentation-page"><iframe id="stage" sandbox="allow-scripts"></iframe>
-    <div id="pins" class="pin-layer"></div><div id="bubbles"></div>
-    <div id="placement-layer" tabindex="0" role="button" hidden></div></div>
-    </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div><div id="operation-tip" popover="manual" role="tooltip"></div></aside></section></main>`;
-  async function leaveEditor() {
-    await finishNoteWrites();
-    endLive();
-    await refresh();
-    preview?.close();
-    chapterPreview = null;
-    stageDocumentId = '';
-    layoutObserver?.disconnect();
-    selected = null;
-    draft = null;
-    drag = null;
-    locating = null;
-    renderLibrary();
-  }
-  $('#leave').onclick = guard(leaveEditor);
-  $('#rearrange-notes').onclick = guard(rearrangeNotes);
-  $('#retry-save').onclick = guard(finishNoteWrites);
-  $('#session').onclick = () => (live ? endLive() : startLive());
-  $('#manage').onclick = () => setSidebar(!sidebarOpen);
-  $('#close-sidebar').onclick = () => {
-    setSidebar(false);
-    $('#manage').focus();
-  };
-  $('#project-settings').onclick = () => {
-    $('#editor-settings').hidePopover();
-    editPresentationSize(selected);
-  };
-  $('#assign-older').onclick = guard(assignOlderNotes);
-  $('#add').onclick = () =>
-    beginPlace({ id: newId(), ...(selected.pageKey ? {pageKey:selected.pageKey} : {}), text: '', initiallyExpanded: false, operations: [] }, 'new');
-  bindLanguageControl(() => {
-    $('#editor-settings').hidePopover();
-    renderChrome();
-    renderOverlay();
-    if (audience && !audience.closed)
-      audience.postMessage({ pt: 'audience-language', language }, '*');
-  });
-  bindPlacement();
-  bindOperationHelp();
-  const stage = $('#stage');
 
-  project.presentationSize ??= presenterWindowSize();
-  renderChrome();
-  fitPresentation();
-  if (preview) stage.src = preview.url;
-  else stage.srcdoc = stageDocument(html, pageUrl);
-  layoutObserver?.disconnect();
-  layoutObserver = new ResizeObserver(fitPresentation);
-  layoutObserver.observe($('.stage-box'));
-
-  renderOverlay();
-}
-function renderChrome() {
-  $('#leave').innerHTML = icon('back', 15) + L('Library', '资料库');
-  $('#settings').innerHTML = icon('grid', 15) + L('Workspace', '工作区');
-  $('#settings-title').textContent = L('Workspace', '工作区');
-  $('#project-settings').textContent = L('Project settings', '项目设置');
-  $('#project-settings').hidden = live || !selected.annotationPath;
-  $('#close-settings').setAttribute('aria-label', L('Close workspace settings', '关闭工作区设置'));
-  $('#editor-settings .language-label').textContent = L('Interface language', '界面语言');
-  $('#mode').textContent = live
-    ? L('Live presentation', '正在演示')
-    : L('Editing mode', '编辑模式');
-  $('#session-status').innerHTML = live
-    ? '<i></i> ' + L('Audience window open', '观众窗口已打开')
-    : L('Private workspace', '演讲者工作区');
-  $('#session').innerHTML = live
-    ? icon('close') + L('End session', '结束演示')
-    : icon('play') + L('Present', '开始演示');
-  $('#add').innerHTML = icon('plus', 15) + L('Add note', '添加批注');
-  $('#add').hidden = live;
-  $('#add').disabled = !stageReady;
-  $('#session').disabled = !live && !stageReady;
-  $('#assign-older').hidden = live || !stageReady || !chapterPreview || !selected.unassignedCount;
-  $('#assign-older').textContent = L('Assign older notes to this page', '将旧批注归到当前页');
-  const rearrange = $('#rearrange-notes');
-  rearrange.textContent = L('Rearrange Note', '整理批注编号');
-  rearrange.title = L('Number the notes consecutively in their current order.', '按当前顺序将批注从 1 开始连续编号。');
-  rearrange.hidden = live;
-  $('#manage').hidden = live;
-  $('#manage').innerHTML =
-    icon('note', 15) +
-    L('Notes', '批注') +
-    ' <span class="count">' +
-    selected.notes.length +
-    '</span>';
-  $('#manage').setAttribute('aria-controls', 'note-sidebar');
-  $('#sidebar-title').textContent = L('Presenter notes', '演讲者批注');
-  $('#close-sidebar').innerHTML = icon('close', 15);
-  $('#close-sidebar').setAttribute('aria-label', L('Collapse notes sidebar', '收起批注侧栏'));
-  syncSidebar();
-  showNoteWriteStatus();
-  $('#stage').title = L('Presenter page', '演讲者页面');
-  document.title =
-    (live ? L('Presenting ', '正在演示 · ') : L('Prepare ', '准备 · ')) +
-    selected.title +
-    ' · PresenTwin';
+function updatePresentationTimer() {
+  const seconds = Math.floor((performance.now() - presentationStartedAt) / 1000);
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, '0');
+  const time = hours + ':' + minutes + ':' + String(seconds % 60).padStart(2, '0');
+  const value = $('#presentation-timer span');
+  if (value.textContent !== time) value.textContent = time;
 }
 function openAudience() {
   const url = new URL(location.href);
@@ -4816,6 +5046,7 @@ function startLive() {
     return;
   }
   audience = popup;
+  presentationStartedAt = performance.now();
   live = true;
   operationSession = newId();
   liveOperations = operationIndex(selected.notes);
@@ -4847,6 +5078,7 @@ function startLive() {
 }
 function endLive() {
   if (!live) return;
+  resetPresentationTools();
   live = false;
   operationSession = '';
   mediaGeneration = '';
@@ -4866,17 +5098,200 @@ setInterval(() => {
   if (live && audience?.closed) {
     endLive();
     tell(L('Audience window closed.', '观众窗口已关闭。'));
-  } else if (live && !lastFrame) configure(true);
+  } else if (live) {
+    updatePresentationTimer();
+    if (!lastFrame) configure(true);
+  }
 }, 500);
 window.addEventListener('pagehide', () => {
   if (audience && !audience.closed) audience.close();
 });
+
+let activeNote = '',
+  draft = null,
+  pins = new Map(),
+  placement = null,
+  locating = null,
+  picking = false,
+  drag = null;
+let layoutObserver,
+  targetNames = new Map();
+let sidebarOpen = true,
+  expanded = new Set();
+let editExpanded = new Set();
+function initialNoteState(notes) {
+  return new Set(notes.filter(visibleInitially).map(note => note.id));
+}
+let stageDocumentId = '', chapterPreview = null, pendingChapterArrival = null;
+let pickIndex = -1,
+  pinViewport = null;
+function openEditor(project, html, pageUrl, preview) {
+  selected = project;
+  chapterPreview = preview;
+  stageDocumentId = '';
+  targetNames = new Map();
+  live = false;
+  stageReady = false;
+  lastFrame = null;
+  draft = null;
+  placement = null;
+  drag = null;
+  locating = null;
+  picking = false;
+  pins = new Map();
+  pinViewport = null;
+  activeNote = '';
+  sidebarOpen = !matchMedia('(max-width: 760px)').matches;
+  editExpanded = initialNoteState(project.notes);
+  expanded = new Set();
+  pickIndex = -1;
+  app.innerHTML = `<style>${toolStyles}</style><main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
+    <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}
+    <button type="button" class="btn" id="project-settings"></button><button type="button" class="btn" id="assign-older" hidden></button></aside>
+    <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
+    <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1><span>${safe(project.title)}</span></h1></div>
+    <div class="editor-guidance"><div id="operation-help" hidden></div></div>
+    <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn" id="rearrange-notes"></button><div id="presentation-tools" role="group" hidden><button type="button" class="btn" id="laser-tool">${icon('laser', 18)}</button><button type="button" class="btn" id="zoom-tool">${icon('magnify', 18)}</button></div><span id="presentation-timer" role="timer" hidden>${icon('clock', 16)}<span>00:00:00</span></span><button class="btn primary" id="session"></button></div></div>
+    <section class="stage-wrap"><div class="stage-box"><div class="presentation-page"><div class="tool-content"><iframe id="stage" sandbox="allow-scripts"></iframe>
+    <div class="laser-dot" aria-hidden="true" hidden></div><div id="pins" class="pin-layer"></div><div id="bubbles"></div>
+    <div id="placement-layer" tabindex="0" role="button" hidden></div></div></div>
+    </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div><div id="operation-tip" popover="manual" role="tooltip"></div></aside></section><button id="zoom-target" type="button" popover="manual"></button></main>`;
+  async function leaveEditor() {
+    const editor = $('.editor');
+    editor.inert = true;
+    try {
+      await finishNoteWrites();
+      endLive();
+      await refresh(selected.id);
+    } finally { editor.inert = false; }
+    preview?.close();
+    chapterPreview = null;
+    stageDocumentId = '';
+    layoutObserver?.disconnect();
+    titleObserver.disconnect();
+    selected = null;
+    draft = null;
+    drag = null;
+    locating = null;
+    renderLibrary();
+  }
+  $('#leave').onclick = guard(leaveEditor);
+  $('#rearrange-notes').onclick = guard(rearrangeNotes);
+  $('#retry-save').onclick = guard(finishNoteWrites);
+  $('#session').onclick = () => (live ? endLive() : startLive());
+  $('#manage').onclick = () => setSidebar(!sidebarOpen);
+  $('#close-sidebar').onclick = () => {
+    setSidebar(false);
+    $('#manage').focus();
+  };
+  $('#project-settings').onclick = () => {
+    $('#editor-settings').hidePopover();
+    editPresentationSize(selected);
+  };
+  $('#assign-older').onclick = guard(assignOlderNotes);
+  $('#add').onclick = () =>
+    beginPlace({ id: newId(), ...(selected.pageKey ? {pageKey:selected.pageKey} : {}), text: '', initiallyExpanded: false, operations: [] }, 'new');
+  bindLanguageControl(() => {
+    $('#editor-settings').hidePopover();
+    renderChrome();
+    renderOverlay();
+    if (audience && !audience.closed)
+      audience.postMessage({ pt: 'audience-language', language }, '*');
+  });
+  bindPresentationTools();
+  bindPlacement();
+  bindOperationHelp();
+  const stage = $('#stage');
+
+  const title = $('.editor-title h1');
+  const titleObserver = new ResizeObserver(() => fitEditorTitle(title));
+  titleObserver.observe(title);
+  project.presentationSize ??= presenterWindowSize();
+  renderChrome();
+  fitPresentation();
+  if (preview) stage.src = preview.url;
+  else stage.srcdoc = stageDocument(html, pageUrl, null, project.pageKey);
+  layoutObserver?.disconnect();
+  layoutObserver = new ResizeObserver(fitPresentation);
+  layoutObserver.observe($('.stage-box'));
+
+  renderOverlay();
+}
+// Measure the rendered font, including fallback glyphs in multilingual titles.
+function fitEditorTitle(heading) {
+  const text = heading.firstElementChild;
+  const available = heading.getBoundingClientRect().width;
+  if (!available) return;
+  text.style.fontSize = '';
+  if (text.getBoundingClientRect().width <= available) return;
+  let low = 0, high = parseFloat(getComputedStyle(heading).fontSize);
+  while (high - low > 0.1) {
+    const size = (low + high) / 2;
+    text.style.fontSize = size + 'px';
+    if (text.getBoundingClientRect().width <= available) low = size;
+    else high = size;
+  }
+  text.style.fontSize = low + 'px';
+}
+function renderChrome() {
+  $('#leave').innerHTML = icon('back', 15) + L('Library', '资料库');
+  $('#settings').innerHTML = icon('grid', 15) + L('Workspace', '工作区');
+  $('#settings-title').textContent = L('Workspace', '工作区');
+  $('#project-settings').textContent = L('Project settings', '项目设置');
+  $('#project-settings').hidden = live || !selected.annotationPath;
+  $('#close-settings').setAttribute('aria-label', L('Close workspace settings', '关闭工作区设置'));
+  $('#editor-settings .language-label').textContent = L('Interface language', '界面语言');
+  $('#mode').textContent = live
+    ? L('Live presentation', '正在演示')
+    : L('Editing mode', '编辑模式');
+  $('#session-status').innerHTML = live
+    ? '<i></i> ' + L('Audience window open', '观众窗口已打开')
+    : L('Private workspace', '演讲者工作区');
+  renderPresentationTools();
+  const timer = $('#presentation-timer');
+  timer.hidden = !live;
+  timer.title = L('Elapsed presentation time', '演示已用时间');
+  timer.setAttribute('aria-label', timer.title);
+  if (live) updatePresentationTimer();
+  $('#session').innerHTML = live
+    ? icon('close') + L('End session', '结束演示')
+    : icon('play') + L('Present', '开始演示');
+  $('#add').innerHTML = icon('plus', 15) + L('Add note', '添加批注');
+  $('#add').hidden = live;
+  $('#add').disabled = !stageReady;
+  $('#session').disabled = !live && !stageReady;
+  $('#assign-older').hidden = live || !stageReady || !selected.pageKey || !selected.unassignedCount;
+  $('#assign-older').textContent = L('Assign older notes to this page', '将旧批注归到当前页');
+  const rearrange = $('#rearrange-notes');
+  rearrange.textContent = L('Rearrange Note', '整理批注编号');
+  rearrange.title = L('Number the notes consecutively in their current order.', '按当前顺序将批注从 1 开始连续编号。');
+  rearrange.hidden = live;
+  $('#manage').hidden = live;
+  $('#manage').innerHTML =
+    icon('note', 15) +
+    L('Notes', '批注') +
+    ' <span class="count">' +
+    selected.notes.length +
+    '</span>';
+  $('#manage').setAttribute('aria-controls', 'note-sidebar');
+  $('#sidebar-title').textContent = L('Presenter notes', '演讲者批注');
+  $('#close-sidebar').innerHTML = icon('close', 15);
+  $('#close-sidebar').setAttribute('aria-label', L('Collapse notes sidebar', '收起批注侧栏'));
+  syncSidebar();
+  showNoteWriteStatus();
+  $('#stage').title = L('Presenter page', '演讲者页面');
+  document.title =
+    (live ? L('Presenting ', '正在演示 · ') : L('Prepare ', '准备 · ')) +
+    selected.title +
+    ' · PresenTwin';
+}
 function stageMessage(message) {
   $('#stage')?.contentWindow.postMessage({...message, documentId:stageDocumentId}, '*');
 }
 // The same iframe WindowProxy survives chapter navigation. Bind observations
 // and asynchronous disk reads to the document that requested them.
 function clearChapter() {
+  resetPresentationTools();
   stageReady = false;
   if (dialog.open) dialog.close();
   selected = {...selected, notes:[], pageKey:''};
@@ -4896,12 +5311,21 @@ function clearChapter() {
   renderOverlay();
 }
 async function stageArrived(msg) {
+  pendingChapterArrival = null;
   stageDocumentId = msg.documentId;
   if (chapterPreview) {
+    chapterPreview.pageKey = msg.pageKey;
     clearChapter();
     const project = selected;
-    await finishNoteWrites();
-    const notes = await readNotes(project, msg.pageKey);
+    let notes;
+    try {
+      await finishNoteWrites();
+      notes = await readNotes(project, msg.pageKey);
+    } catch (error) {
+      if (!(error instanceof LauncherDisconnected)) throw error;
+      if (stageDocumentId === msg.documentId && selected === project) pendingChapterArrival = msg;
+      return;
+    }
     if (stageDocumentId !== msg.documentId || selected !== project) return;
     selected = {...project, notes, pageKey:msg.pageKey};
     editExpanded = initialNoteState(notes);
@@ -4928,7 +5352,7 @@ async function assignOlderNotes() {
   showDialog(L('Assign older notes to this page', '将旧批注归到当前页'),
     '<p>' + safe(project.pageKey) + '</p><form>' + legacy.map(n =>
       '<label class="row"><input type="checkbox" name="older" value="'+safe(n.id)+'"><span>'+
-      safe(n.text || noteLabel(n.number ?? legacy.indexOf(n)+1))+'</span></label>').join('') +
+      formatNoteText(n.text || noteLabel(n.number ?? legacy.indexOf(n)+1))+'</span></label>').join('') +
     '<div class="dialog-actions"><button type="button" class="btn" data-close>'+L('Cancel','取消')+
     '</button><button class="btn primary">'+L('Assign selected notes','将所选批注归到本页')+'</button></div></form>');
   dialog.querySelector('form').onsubmit = guard(async e => {
@@ -4956,7 +5380,6 @@ async function assignOlderNotes() {
     configure(true);
   });
 }
-let liveOperations;
 function configure(refresh = false) {
   if (!selected || !stageReady) return;
   const index = live ? liveOperations : operationIndex(selected.notes);
@@ -4975,15 +5398,25 @@ function configure(refresh = false) {
     for (const selector of sources.keys()) list.push({kind,selector});
   }
   stageMessage({pt:'config',notes,references:[...references],targets,watched,
-    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,mediaGeneration,session:operationSession});
+    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,laserEnabled,refresh,mediaGeneration,session:operationSession});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
 }
 window.addEventListener('message', (e) => {
   if (!selected) return;
+  if (presenterLens?.ready(e)) return;
+  if (audience && e.source === audience && e.data?.pt === 'dismiss-magnifier') {
+    closeMagnifier();
+    return;
+  }
+  if (audience && e.source === audience && e.data?.pt === 'audience-lens-media') {
+    connectLensMedia('audience', e.ports[0], e.data.generation);
+    return;
+  }
   if (audience && e.source === audience && e.data?.pt === 'audience-ready') {
     mediaGeneration = newId();
+    publishPresentationTools();
     audience.postMessage({ pt: 'audience-language', language }, '*');
     if (lastFrame) audience.postMessage({ pt: 'audience-frame', frame: lastFrame }, '*');
     configure(true);
@@ -5003,6 +5436,11 @@ window.addEventListener('message', (e) => {
     return;
   }
   if (!stageReady) return;
+  if (msg.type === 'laser' && live && laserEnabled && !magnifying && msg.session === operationSession) {
+    laserPoint = Number.isFinite(msg.x) && Number.isFinite(msg.y) ? {x:msg.x, y:msg.y} : null;
+    publishPresentationTools();
+    return;
+  }
   if (msg.type === 'media-port' && e.ports[0]) {
     if (live && audience && !audience.closed && msg.generation === mediaGeneration)
       audience.postMessage({pt:'media-port', generation:mediaGeneration}, '*', [e.ports[0]]);
@@ -5011,6 +5449,7 @@ window.addEventListener('message', (e) => {
   }
   if (msg.type === 'frame' && live && audience && !audience.closed) {
     lastFrame = msg.frame;
+    presenterLens.paint(lastFrame);
     audience.postMessage({ pt: 'audience-frame', frame: msg.frame }, '*');
   }
   if (msg.type === 'pins' && Array.isArray(msg.pins)) {
@@ -5474,6 +5913,31 @@ function bindBubbleResize(handle) {
   };
 }
 
+const noteColors = {'(': 'blue', '[': 'orange', '{': 'red', '"': 'gray'};
+const noteClosers = {'(': ')', '[': ']', '{': '}', '"': '"'};
+
+function formatNoteText(text) {
+  const parts = [];
+  const stack = [];
+  let start = 0;
+  for (const match of text.matchAll(/[()[\]{}"]/g)) {
+    const mark = match[0];
+    parts.push(safe(text.slice(start, match.index)), safe(mark));
+    start = match.index + 1;
+    const opener = stack.at(-1);
+    if (opener && noteClosers[opener.mark] === mark) {
+      stack.pop();
+      // Add both tags together so unfinished pairs stay plain while typing.
+      parts[opener.index] = '<span class="note-' + noteColors[opener.mark] + '">' + parts[opener.index];
+      parts.push('</span>');
+    } else if (noteColors[mark]) {
+      stack.push({mark, index: parts.length - 1});
+    }
+  }
+  parts.push(safe(text.slice(start)));
+  return parts.join('');
+}
+
 function renderOverlay() {
   if (!selected || !$('#pins')) return;
   const notes = selected.notes;
@@ -5501,7 +5965,7 @@ function renderOverlay() {
     const move = L('Move note box near pin: drag or use the arrow keys', '移动批注框：拖动或使用方向键，在标记附近调整位置');
     const heading = `<b>${noteLabel(number)}</b>`;
     return `<article class="note-bubble" data-bubble="${safe(id)}" ${size}><header class="bubble-head">${!editing ? heading : `<button type="button" class="move-bubble" title="${move}" aria-label="${noteLabel(number)} · ${move}">${icon('grip', 14)}${heading}</button>`}${warningSign()}<button class="icon-btn collapse-bubble" aria-label="${L('Collapse note', '收起批注')}">${icon('close', 15)}</button></header>
-      <div class="note-text">${safe(note.text)}</div>
+      <div class="note-text">${formatNoteText(note.text)}</div>
       ${!editing ? '' : `<button class="resize-bubble" title="${resize}" aria-label="${resize}">${icon('resize', 16)}</button>`}</article>`;
   }).join('');
   for (const box of $('#bubbles').children)
@@ -5642,11 +6106,12 @@ function selectNote(id) {
   $('#note-list .selected [data-select]')?.focus({ preventScroll: true });
   stageMessage({ pt: 'reveal', id });
 }
-let noteWrites = new Map();
+const noteWrites = new Map();
+let noteSaveTimer, noteSaveInFlight, noteSaveError;
 function showNoteWriteStatus() {
   const status = $('#autosave-status');
   if (!status) return;
-  const failed = [...noteWrites.values()].some(write => write.error);
+  const failed = !!noteSaveError;
   $('#retry-save').hidden = !failed;
   $('#retry-save').textContent = L('Retry save', '重试保存');
   status.hidden = live && !failed;
@@ -5672,38 +6137,53 @@ function pendingPatch(entry) {
   return entry.next && {...entry.active, ...entry.next};
 }
 function writeNote(id, patch) {
-  const writes = noteWrites;
-  const entry = writes.get(id) || {};
+  const entry = noteWrites.get(id) || {};
   entry.next = patch && {...entry.next, ...patch};
-  if (entry.done && !entry.error) return;
-  writes.set(id, entry);
-  entry.error = null;
+  noteWrites.set(id, entry);
+  noteSaveError = null;
   showNoteWriteStatus();
-  const project = selected;
-  entry.done = (async () => {
-    try {
-      while (entry.next !== undefined) {
-        entry.active = entry.next;
-        entry.next = undefined;
-        await persistNotePatches(project, [[id, entry.active]]);
-        entry.active = undefined;
-      }
-      writes.delete(id);
-    } catch (error) {
+  // A fixed deadline also saves during continuous typing.
+  if (!noteSaveTimer && !noteSaveInFlight) {
+    const project = selected;
+    noteSaveTimer = setTimeout(() => flushNoteWrites(project), 100);
+  }
+}
+function flushNoteWrites(project) {
+  clearTimeout(noteSaveTimer);
+  noteSaveTimer = null;
+  if (noteSaveInFlight || !noteWrites.size) return noteSaveInFlight;
+  const changes = [];
+  for (const [id, entry] of noteWrites) {
+    entry.active = entry.next;
+    entry.next = undefined;
+    changes.push([id, entry.active]);
+  }
+  noteSaveError = null;
+  noteSaveInFlight = persistNotePatches(project, changes).then(() => {
+    for (const [id] of changes) {
+      const entry = noteWrites.get(id);
+      entry.active = undefined;
+      if (entry.next === undefined) noteWrites.delete(id);
+    }
+  }).catch(error => {
+    for (const [id] of changes) {
+      const entry = noteWrites.get(id);
       entry.next = pendingPatch(entry);
       entry.active = undefined;
-      entry.error = error;
-      tell(error.message || String(error));
-    } finally { showNoteWriteStatus(); }
-  })();
+    }
+    noteSaveError = error;
+    tell(error.message || String(error));
+  }).finally(() => {
+    noteSaveInFlight = null;
+    showNoteWriteStatus();
+    if (noteWrites.size && !noteSaveError) flushNoteWrites(project);
+  });
+  return noteSaveInFlight;
 }
 async function finishNoteWrites() {
-  for (const [id, entry] of noteWrites)
-    if (entry.error) writeNote(id, entry.next);
   while (noteWrites.size) {
-    await Promise.all([...noteWrites.values()].map(entry => entry.done));
-    const failed = [...noteWrites.values()].find(entry => entry.error);
-    if (failed) throw failed.error;
+    await flushNoteWrites(selected);
+    if (noteSaveError) throw noteSaveError;
   }
 }
 // A reload can interrupt an asynchronous file write. Keep the unfinished
@@ -5825,7 +6305,7 @@ function renderSidebar() {
           const caption = noteLabel(n.number ?? i + 1);
           return `<section data-entry="${safe(n.id)}" class="sidebar-note ${chosen ? 'selected' : ''}">
       <button class="entry-heading" data-select="${safe(n.id)}" aria-expanded="${!!chosen}">${icon('note', 15)}<b>${caption}</b>${warningSign()}${icon('chevron', 14)}</button>
-      ${chosen ? noteForm(draft) : `<div class="note-summary"><div class="note-preview"><span>${safe(n.text)}</span><br><small>${n.initiallyExpanded ? L('Starts expanded', '初始展开') : L('Starts collapsed', '初始收起')}</small>${n.operations.map((op, i) => `<br><small data-summary="${i}">${safe(summaryOf(op))}</small>`).join('')}</div></div>`}</section>`;
+      ${chosen ? noteForm(draft) : `<div class="note-summary"><div class="note-preview"><span>${formatNoteText(n.text)}</span><br><small>${n.initiallyExpanded ? L('Starts expanded', '初始展开') : L('Starts collapsed', '初始收起')}</small>${n.operations.map((op, i) => `<br><small data-summary="${i}">${safe(summaryOf(op))}</small>`).join('')}</div></div>`}</section>`;
         })
         .join('')
     : `<p class="empty-notes">${L('Add a note, then click its position on the page.', '选择“添加批注”，然后点击页面上的放置位置。')}</p>`;
@@ -5972,7 +6452,8 @@ function operationFields(op,i) {
 }
 function noteForm(n) {
   return `<form class="note-form"><div class="form-body">
-    <label class="field">${L('Private note', '私有批注')}<textarea id="note-text" name="text">${safe(n.text)}</textarea></label>
+    <label class="field">${L('Private note', '私有批注')}<textarea id="note-text" name="text" rows="1">
+${safe(n.text)}</textarea></label>
     <button type="button" class="btn" id="renumber-note">${L('Change note number', '修改批注编号')}</button>
     <label class="field trigger-row">${L('Pin placement', '标记定位')}
       <select name="pin-mode">
@@ -6036,7 +6517,7 @@ function bindNoteForm(form) {
     } else if (field.name === 'text') {
       draft.text = field.value;
       const preview = $('[data-bubble="' + CSS.escape(noteId) + '"] .note-text');
-      if (preview) preview.textContent = draft.text;
+      if (preview) preview.innerHTML = formatNoteText(draft.text);
       layoutOverlay();
     }
     else if (field.name === 'initial') {
@@ -6240,7 +6721,7 @@ let workspaceId;
 function connectScreen(remembered, message = '') {
   app.innerHTML = `<main class="workspace-connect"><div class="eyebrow">PresenTwin</div>
     <h1>${L('Open your app folder', '打开应用文件夹')}</h1>
-    <p>${L('Choose the folder containing PresenTwin.html and settings.json to open your library and save changes on disk.', '请选择包含 PresenTwin.html 和 settings.json 的文件夹，以打开文稿库并将修改保存到磁盘。')}</p>
+    <p>${L('Choose the folder containing PresenTwin.html to open your library and save changes on disk.', '请选择包含 PresenTwin.html 的文件夹，以打开文稿库并将修改保存到磁盘。')}</p>
     ${message ? '<p class="error">' + safe(message) + '</p>' : ''}
     ${remembered ? '<button class="btn primary" id="resume-folder">' + L('Reconnect folder', '重新连接文件夹') + '</button>' : ''}
     <button class="btn" id="choose-app-folder">${L('Choose app folder', '选择应用文件夹')}</button></main>`;
@@ -6264,9 +6745,41 @@ function connectScreen(remembered, message = '') {
     await connect(same ? remembered : {directory, id:newId()});
   });
 }
+// Source checkouts have the same starter as installers. Commit the catalog last
+// so an interrupted first open can resume without replacing any existing notes.
+async function workspaceSettings() {
+  return withFileLock(async () => {
+    let settings;
+    try { settings = await readJson('settings.json'); }
+    catch (error) {
+      if (error.name !== 'NotFoundError') throw error;
+      settings = {...await readJson('packaging/starter/settings.json'), initializingStarter:true};
+      await writeJson('settings.json', settings);
+    }
+    if (!settings.initializingStarter) return settings;
+    const catalog = indexPath(settings.projectFolder);
+    try { await readJson(catalog); }
+    catch (error) {
+      if (error.name !== 'NotFoundError') throw error;
+      const rows = validateCatalog(await readJson('packaging/starter/' + catalog));
+      for (const row of rows) {
+        const path = notesPath(row, settings.projectFolder);
+        try { await readJson(path); }
+        catch (error) {
+          if (error.name !== 'NotFoundError') throw error;
+          await writeJson(path, await readJson('packaging/starter/' + path));
+        }
+      }
+      await writeJson(catalog, rows);
+    }
+    delete settings.initializingStarter;
+    await writeJson('settings.json', settings);
+    return settings;
+  });
+}
 async function openWorkspace(record) {
   appFolder = record.directory;
-  appSettings = await readJson('settings.json');
+  appSettings = await workspaceSettings();
   appSettings.projectFolder = relativePath(appSettings.projectFolder);
   language = ['en','zh-CN'].includes(appSettings.language) ? appSettings.language : browserLanguage();
   document.documentElement.lang = language;
@@ -6276,10 +6789,25 @@ async function openWorkspace(record) {
   let changed = false;
   for (const recover of (launcherKey ? [restoreNoteWrites] : [migrateBrowserLibrary, restoreNoteWrites])) {
     try { if (await recover()) changed = true; }
-    catch (error) { tell(error.message || String(error)); }
+    catch (error) {
+      if (error instanceof LauncherDisconnected) throw error;
+      tell(error.message || String(error));
+    }
   }
   if (changed) await refresh();
   renderLibrary();
+}
+let retryLibraryConnection = false;
+async function openLocalLibrary() {
+  retryLibraryConnection = false;
+  try { await openWorkspace({directory:new LocalEntry(), id:location.origin}); }
+  catch (error) {
+    retryLibraryConnection = error instanceof LauncherDisconnected;
+    app.innerHTML = '<main class="workspace-connect"><h1>' + L('Cannot open library', '无法打开文稿库')
+      + '</h1><p>' + safe(error.message) + '</p><button class="btn" id="retry-library">'
+      + L('Try again', '重试') + '</button></main>';
+    $('#retry-library').onclick = openLocalLibrary;
+  }
 }
 async function boot() {
   if (location.hash === '#audience') {
@@ -6292,18 +6820,32 @@ async function boot() {
     return;
   }
   if (launcherKey) {
-    let session = new EventSource('/session');
-    window.addEventListener('pagehide', () => session.close());
-    window.addEventListener('pageshow', event => {
-      if (event.persisted) session = new EventSource('/session');
-    });
-    try { await openWorkspace({directory:new LocalEntry(), id:location.origin}); }
-    catch (error) {
-      app.innerHTML = '<main class="workspace-connect"><h1>' + L('Cannot open library', '无法打开文稿库')
-        + '</h1><p>' + safe(error.message) + '</p><button class="btn" id="retry-library">'
-        + L('Try again', '重试') + '</button></main>';
-      $('#retry-library').onclick = () => location.reload();
+    if (launcherWorkspace) {
+      checkLauncherConnection();
+      window.addEventListener('online', checkLauncherConnection);
+      window.addEventListener('pageshow', event => { if (event.persisted) checkLauncherConnection(); });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkLauncherConnection();
+      });
     }
+    function upgradeNotice(legacy) {
+      const notice = document.getElementById('upgrade-status');
+      notice.textContent = legacy
+        ? L('An older helper is running. Save your work, quit the old PresenTwin helper or restart your computer, then open PresenTwin again.',
+            '旧版助手正在运行。请保存工作，退出旧版 PresenTwin 助手或重启电脑，然后重新打开 PresenTwin。')
+        : L('PresenTwin is ready to update. Finish your work and close all PresenTwin tabs. The updated library will reopen.',
+            'PresenTwin 已准备更新。请完成当前工作并关闭所有 PresenTwin 标签页，更新后的文稿库将自动打开。');
+    }
+    const connectSession = () => {
+      const stream = new EventSource('/session');
+      stream.addEventListener('upgrade', () => upgradeNotice(false));
+      return stream;
+    };
+    let session = connectSession();
+    window.addEventListener('pagehide', () => session.close());
+    window.addEventListener('pageshow', event => { if (event.persisted) session = connectSession(); });
+    if (new URL(location.href).searchParams.get('pt-upgrade') === 'legacy') upgradeNotice(true);
+    await openLocalLibrary();
     return;
   }
   let remembered;

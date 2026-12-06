@@ -54,11 +54,12 @@ function selectNote(id) {
   $('#note-list .selected [data-select]')?.focus({ preventScroll: true });
   stageMessage({ pt: 'reveal', id });
 }
-let noteWrites = new Map();
+const noteWrites = new Map();
+let noteSaveTimer, noteSaveInFlight, noteSaveError;
 function showNoteWriteStatus() {
   const status = $('#autosave-status');
   if (!status) return;
-  const failed = [...noteWrites.values()].some(write => write.error);
+  const failed = !!noteSaveError;
   $('#retry-save').hidden = !failed;
   $('#retry-save').textContent = L('Retry save', '重试保存');
   status.hidden = live && !failed;
@@ -84,38 +85,53 @@ function pendingPatch(entry) {
   return entry.next && {...entry.active, ...entry.next};
 }
 function writeNote(id, patch) {
-  const writes = noteWrites;
-  const entry = writes.get(id) || {};
+  const entry = noteWrites.get(id) || {};
   entry.next = patch && {...entry.next, ...patch};
-  if (entry.done && !entry.error) return;
-  writes.set(id, entry);
-  entry.error = null;
+  noteWrites.set(id, entry);
+  noteSaveError = null;
   showNoteWriteStatus();
-  const project = selected;
-  entry.done = (async () => {
-    try {
-      while (entry.next !== undefined) {
-        entry.active = entry.next;
-        entry.next = undefined;
-        await persistNotePatches(project, [[id, entry.active]]);
-        entry.active = undefined;
-      }
-      writes.delete(id);
-    } catch (error) {
+  // A fixed deadline also saves during continuous typing.
+  if (!noteSaveTimer && !noteSaveInFlight) {
+    const project = selected;
+    noteSaveTimer = setTimeout(() => flushNoteWrites(project), 100);
+  }
+}
+function flushNoteWrites(project) {
+  clearTimeout(noteSaveTimer);
+  noteSaveTimer = null;
+  if (noteSaveInFlight || !noteWrites.size) return noteSaveInFlight;
+  const changes = [];
+  for (const [id, entry] of noteWrites) {
+    entry.active = entry.next;
+    entry.next = undefined;
+    changes.push([id, entry.active]);
+  }
+  noteSaveError = null;
+  noteSaveInFlight = persistNotePatches(project, changes).then(() => {
+    for (const [id] of changes) {
+      const entry = noteWrites.get(id);
+      entry.active = undefined;
+      if (entry.next === undefined) noteWrites.delete(id);
+    }
+  }).catch(error => {
+    for (const [id] of changes) {
+      const entry = noteWrites.get(id);
       entry.next = pendingPatch(entry);
       entry.active = undefined;
-      entry.error = error;
-      tell(error.message || String(error));
-    } finally { showNoteWriteStatus(); }
-  })();
+    }
+    noteSaveError = error;
+    tell(error.message || String(error));
+  }).finally(() => {
+    noteSaveInFlight = null;
+    showNoteWriteStatus();
+    if (noteWrites.size && !noteSaveError) flushNoteWrites(project);
+  });
+  return noteSaveInFlight;
 }
 async function finishNoteWrites() {
-  for (const [id, entry] of noteWrites)
-    if (entry.error) writeNote(id, entry.next);
   while (noteWrites.size) {
-    await Promise.all([...noteWrites.values()].map(entry => entry.done));
-    const failed = [...noteWrites.values()].find(entry => entry.error);
-    if (failed) throw failed.error;
+    await flushNoteWrites(selected);
+    if (noteSaveError) throw noteSaveError;
   }
 }
 // A reload can interrupt an asynchronous file write. Keep the unfinished
@@ -237,7 +253,7 @@ function renderSidebar() {
           const caption = noteLabel(n.number ?? i + 1);
           return `<section data-entry="${safe(n.id)}" class="sidebar-note ${chosen ? 'selected' : ''}">
       <button class="entry-heading" data-select="${safe(n.id)}" aria-expanded="${!!chosen}">${icon('note', 15)}<b>${caption}</b>${warningSign()}${icon('chevron', 14)}</button>
-      ${chosen ? noteForm(draft) : `<div class="note-summary"><div class="note-preview"><span>${safe(n.text)}</span><br><small>${n.initiallyExpanded ? L('Starts expanded', '初始展开') : L('Starts collapsed', '初始收起')}</small>${n.operations.map((op, i) => `<br><small data-summary="${i}">${safe(summaryOf(op))}</small>`).join('')}</div></div>`}</section>`;
+      ${chosen ? noteForm(draft) : `<div class="note-summary"><div class="note-preview"><span>${formatNoteText(n.text)}</span><br><small>${n.initiallyExpanded ? L('Starts expanded', '初始展开') : L('Starts collapsed', '初始收起')}</small>${n.operations.map((op, i) => `<br><small data-summary="${i}">${safe(summaryOf(op))}</small>`).join('')}</div></div>`}</section>`;
         })
         .join('')
     : `<p class="empty-notes">${L('Add a note, then click its position on the page.', '选择“添加批注”，然后点击页面上的放置位置。')}</p>`;
@@ -384,7 +400,8 @@ function operationFields(op,i) {
 }
 function noteForm(n) {
   return `<form class="note-form"><div class="form-body">
-    <label class="field">${L('Private note', '私有批注')}<textarea id="note-text" name="text">${safe(n.text)}</textarea></label>
+    <label class="field">${L('Private note', '私有批注')}<textarea id="note-text" name="text" rows="1">
+${safe(n.text)}</textarea></label>
     <button type="button" class="btn" id="renumber-note">${L('Change note number', '修改批注编号')}</button>
     <label class="field trigger-row">${L('Pin placement', '标记定位')}
       <select name="pin-mode">
@@ -448,7 +465,7 @@ function bindNoteForm(form) {
     } else if (field.name === 'text') {
       draft.text = field.value;
       const preview = $('[data-bubble="' + CSS.escape(noteId) + '"] .note-text');
-      if (preview) preview.textContent = draft.text;
+      if (preview) preview.innerHTML = formatNoteText(draft.text);
       layoutOverlay();
     }
     else if (field.name === 'initial') {

@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SYSTEMS = {"Windows": "windows", "macOS": "darwin", "Linux": "linux", "Debian": "linux"}
 ARCHES = {"x64": "amd64", "arm64": "arm64"}
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 
 
 def executable(path, text):
@@ -46,7 +46,6 @@ def compile_helper(system, arch, build):
 def prepare(resources, platform, arches, build, go_root):
     payload = resources / "payload"
     shutil.copytree(HERE / "starter", payload)
-    (payload / "settings.json").write_text('{\n  "projectFolder": "projects",\n  "language": "auto"\n}\n', encoding="utf-8")
     for name in ("PresenTwin.html", "LICENSE", "assets/presentwin.png",
                  "examples/showcase.html", "examples/showcase-zh.html",
                  "examples/style.css", "examples/story-copy.js", "examples/story.js"):
@@ -92,7 +91,7 @@ def debian(output, arch, build, go_root):
 def mac_package(stage, package, resources, output):
     info = dict(CFBundleIdentifier="io.github.jinmingwang.PresenTwin", CFBundleName="PresenTwin",
                 CFBundlePackageType="APPL", CFBundleExecutable="PresenTwin", CFBundleIconFile="PresenTwin.icns",
-                CFBundleVersion="4", CFBundleShortVersionString=VERSION, LSUIElement=True)
+                CFBundleVersion="5", CFBundleShortVersionString=VERSION, LSUIElement=True)
     (resources / "Launch.plist").write_bytes(plistlib.dumps(info))
     executable(resources / "Launch", '#!/bin/sh\nset -eu\n'
                'IFS= read -r root < "$(dirname "$0")/../Resources/install-location"\n'
@@ -141,6 +140,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     parser.add_argument("--makensis", default="makensis")
     args = parser.parse_args()
+    subprocess.run(["node", "scripts/build.mjs", "--check"], cwd=ROOT, check=True)
     platforms = [args.platform] if args.platform else list(SYSTEMS)
     systems = sorted({SYSTEMS[p] for p in platforms})
     go_root, host_os, host_arch = subprocess.check_output(["go", "env", "GOROOT", "GOHOSTOS", "GOHOSTARCH"], text=True).splitlines()

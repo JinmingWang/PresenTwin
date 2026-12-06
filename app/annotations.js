@@ -326,6 +326,31 @@ function bindBubbleResize(handle) {
   };
 }
 
+const noteColors = {'(': 'blue', '[': 'orange', '{': 'red', '"': 'gray'};
+const noteClosers = {'(': ')', '[': ']', '{': '}', '"': '"'};
+
+function formatNoteText(text) {
+  const parts = [];
+  const stack = [];
+  let start = 0;
+  for (const match of text.matchAll(/[()[\]{}"]/g)) {
+    const mark = match[0];
+    parts.push(safe(text.slice(start, match.index)), safe(mark));
+    start = match.index + 1;
+    const opener = stack.at(-1);
+    if (opener && noteClosers[opener.mark] === mark) {
+      stack.pop();
+      // Add both tags together so unfinished pairs stay plain while typing.
+      parts[opener.index] = '<span class="note-' + noteColors[opener.mark] + '">' + parts[opener.index];
+      parts.push('</span>');
+    } else if (noteColors[mark]) {
+      stack.push({mark, index: parts.length - 1});
+    }
+  }
+  parts.push(safe(text.slice(start)));
+  return parts.join('');
+}
+
 function renderOverlay() {
   if (!selected || !$('#pins')) return;
   const notes = selected.notes;
@@ -353,7 +378,7 @@ function renderOverlay() {
     const move = L('Move note box near pin: drag or use the arrow keys', '移动批注框：拖动或使用方向键，在标记附近调整位置');
     const heading = `<b>${noteLabel(number)}</b>`;
     return `<article class="note-bubble" data-bubble="${safe(id)}" ${size}><header class="bubble-head">${!editing ? heading : `<button type="button" class="move-bubble" title="${move}" aria-label="${noteLabel(number)} · ${move}">${icon('grip', 14)}${heading}</button>`}${warningSign()}<button class="icon-btn collapse-bubble" aria-label="${L('Collapse note', '收起批注')}">${icon('close', 15)}</button></header>
-      <div class="note-text">${safe(note.text)}</div>
+      <div class="note-text">${formatNoteText(note.text)}</div>
       ${!editing ? '' : `<button class="resize-bubble" title="${resize}" aria-label="${resize}">${icon('resize', 16)}</button>`}</article>`;
   }).join('');
   for (const box of $('#bubbles').children)

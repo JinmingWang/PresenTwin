@@ -1,8 +1,63 @@
 // The local launcher adds this credential only to the page it serves on loopback.
-const launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
+let launcherKey = document.querySelector('meta[name="presentwin-local"]')?.content;
+const launcherWorkspace = document.querySelector('meta[name="presentwin-workspace"]')?.content;
+class LauncherDisconnected extends Error {}
+let connectionTimer, connectionCheck;
+function reconnecting() {
+  const status = document.getElementById('launcher-status');
+  if (status.textContent && connectionTimer) return;
+  status.textContent = L('Reconnecting to PresenTwin…', '正在重新连接 PresenTwin…');
+  clearTimeout(connectionTimer);
+  connectionTimer = setTimeout(checkLauncherConnection, 2000);
+}
+function checkLauncherConnection() {
+  if (connectionCheck) return connectionCheck;
+  clearTimeout(connectionTimer);
+  connectionTimer = null;
+  connectionCheck = (async () => {
+    try {
+      const response = await fetch('/connection', {method:'POST', mode:'same-origin', redirect:'error',
+        headers:{'X-PresenTwin-Workspace':launcherWorkspace}, signal:AbortSignal.timeout(5000)});
+      if (!response.ok) throw Error();
+      const {key} = await response.json();
+      if (typeof key !== 'string' || !/^[0-9a-f]{64}$/.test(key)) throw Error();
+      launcherKey = key;
+    } catch {
+      reconnecting();
+      return false;
+    }
+    document.getElementById('launcher-status').textContent = '';
+    clearTimeout(connectionTimer);
+    connectionTimer = setTimeout(checkLauncherConnection, 15000);
+    if (noteSaveError instanceof LauncherDisconnected) flushNoteWrites(selected);
+    if (pendingChapterArrival && pendingChapterArrival.documentId === stageDocumentId)
+      guard(stageArrived)(pendingChapterArrival);
+    if (retryLibraryConnection) openLocalLibrary();
+    return true;
+  })().finally(() => { connectionCheck = null; });
+  return connectionCheck;
+}
+async function launcherFetch(url, options = {}) {
+  const key = launcherKey;
+  const send = key => fetch(url, {...options, method:'POST', mode:'same-origin', redirect:'error',
+    headers:{...options.headers, 'X-PresenTwin-Key':key}});
+  try {
+    const response = await send(key);
+    // A forbidden request has not run, so it can be retried with a renewed key.
+    if (response.status === 403 && launcherWorkspace) {
+      if (!await checkLauncherConnection()) throw new LauncherDisconnected();
+      if (key !== launcherKey) return await send(launcherKey);
+    }
+    return response;
+  } catch (error) {
+    if (!launcherWorkspace || options.signal?.aborted || !(error instanceof TypeError || error instanceof LauncherDisconnected)) throw error;
+    reconnecting();
+    throw new LauncherDisconnected(L('The local launcher is disconnected.', '本地启动器已断开连接。'));
+  }
+}
 async function localRequest(action, path, data, sourceKey) {
-  const response = await fetch('/' + action, {method:'POST', mode:'same-origin',
-    headers:{'Content-Type':'application/json','X-PresenTwin-Key':launcherKey},
+  const response = await launcherFetch('/' + action, {
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({path, data, key:sourceKey})});
   if (!response.ok) {
     const message = (await response.text()) || response.statusText;
@@ -37,8 +92,8 @@ class LocalEntry {
 }
 
 async function pickExternalEntry(kind) {
-  const response = await fetch('/source/pick', {method:'POST', mode:'same-origin',
-    headers:{'Content-Type':'application/json', 'X-PresenTwin-Key':launcherKey},
+  const response = await launcherFetch('/source/pick', {
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({kind:kind === 'file' ? 'file' : 'folder'})});
   if (response.status === 204) throw new DOMException('Cancelled', 'AbortError');
   if (!response.ok) throw Error(await response.text());

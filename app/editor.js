@@ -13,10 +13,7 @@ let editExpanded = new Set();
 function initialNoteState(notes) {
   return new Set(notes.filter(visibleInitially).map(note => note.id));
 }
-let stageDocumentId = '', chapterPreview = null;
-let operationSession = '';
-let mediaGeneration = '';
-const conditionHistory = new Map();
+let stageDocumentId = '', chapterPreview = null, pendingChapterArrival = null;
 let pickIndex = -1,
   pinViewport = null;
 function openEditor(project, html, pageUrl, preview) {
@@ -36,29 +33,33 @@ function openEditor(project, html, pageUrl, preview) {
   pinViewport = null;
   activeNote = '';
   sidebarOpen = !matchMedia('(max-width: 760px)').matches;
-  noteWrites = new Map();
   editExpanded = initialNoteState(project.notes);
   expanded = new Set();
   pickIndex = -1;
-  app.innerHTML = `<main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
+  app.innerHTML = `<style>${toolStyles}</style><main class="editor"><header class="editor-bar"><div class="editor-nav"><button id="leave"></button><button id="settings" popovertarget="editor-settings" aria-controls="editor-settings"></button></div>
     <aside id="editor-settings" popover aria-labelledby="settings"><div class="settings-heading"><b id="settings-title"></b><button class="icon-btn" id="close-settings" popovertarget="editor-settings" popovertargetaction="hide">${icon('close', 16)}</button></div>${languageControl()}
     <button type="button" class="btn" id="project-settings"></button><button type="button" class="btn" id="assign-older" hidden></button></aside>
     <div class="editor-status"><span id="autosave-status" role="status"></span><button id="retry-save" hidden></button><span id="session-status" class="online"></span></div></header>
-    <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1>${safe(project.title)}</h1></div>
+    <div class="editor-heading"><div class="editor-title"><div class="eyebrow" id="mode"></div><h1><span>${safe(project.title)}</span></h1></div>
     <div class="editor-guidance"><div id="operation-help" hidden></div></div>
-    <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn" id="rearrange-notes"></button><button class="btn primary" id="session"></button></div></div>
-    <section class="stage-wrap"><div class="stage-box"><div class="presentation-page"><iframe id="stage" sandbox="allow-scripts"></iframe>
-    <div id="pins" class="pin-layer"></div><div id="bubbles"></div>
-    <div id="placement-layer" tabindex="0" role="button" hidden></div></div>
-    </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div><div id="operation-tip" popover="manual" role="tooltip"></div></aside></section></main>`;
+    <div class="editor-actions"><button class="btn" id="manage"></button><button class="btn primary" id="add"></button><button class="btn" id="rearrange-notes"></button><div id="presentation-tools" role="group" hidden><button type="button" class="btn" id="laser-tool">${icon('laser', 18)}</button><button type="button" class="btn" id="zoom-tool">${icon('magnify', 18)}</button></div><span id="presentation-timer" role="timer" hidden>${icon('clock', 16)}<span>00:00:00</span></span><button class="btn primary" id="session"></button></div></div>
+    <section class="stage-wrap"><div class="stage-box"><div class="presentation-page"><div class="tool-content"><iframe id="stage" sandbox="allow-scripts"></iframe>
+    <div class="laser-dot" aria-hidden="true" hidden></div><div id="pins" class="pin-layer"></div><div id="bubbles"></div>
+    <div id="placement-layer" tabindex="0" role="button" hidden></div></div></div>
+    </div><aside id="note-sidebar" class="note-sidebar" aria-labelledby="sidebar-title"><header><h2 id="sidebar-title"></h2><button class="icon-btn" id="close-sidebar"></button></header><div id="note-list"></div><div id="operation-tip" popover="manual" role="tooltip"></div></aside></section><button id="zoom-target" type="button" popover="manual"></button></main>`;
   async function leaveEditor() {
-    await finishNoteWrites();
-    endLive();
-    await refresh();
+    const editor = $('.editor');
+    editor.inert = true;
+    try {
+      await finishNoteWrites();
+      endLive();
+      await refresh(selected.id);
+    } finally { editor.inert = false; }
     preview?.close();
     chapterPreview = null;
     stageDocumentId = '';
     layoutObserver?.disconnect();
+    titleObserver.disconnect();
     selected = null;
     draft = null;
     drag = null;
@@ -88,20 +89,40 @@ function openEditor(project, html, pageUrl, preview) {
     if (audience && !audience.closed)
       audience.postMessage({ pt: 'audience-language', language }, '*');
   });
+  bindPresentationTools();
   bindPlacement();
   bindOperationHelp();
   const stage = $('#stage');
 
+  const title = $('.editor-title h1');
+  const titleObserver = new ResizeObserver(() => fitEditorTitle(title));
+  titleObserver.observe(title);
   project.presentationSize ??= presenterWindowSize();
   renderChrome();
   fitPresentation();
   if (preview) stage.src = preview.url;
-  else stage.srcdoc = stageDocument(html, pageUrl);
+  else stage.srcdoc = stageDocument(html, pageUrl, null, project.pageKey);
   layoutObserver?.disconnect();
   layoutObserver = new ResizeObserver(fitPresentation);
   layoutObserver.observe($('.stage-box'));
 
   renderOverlay();
+}
+// Measure the rendered font, including fallback glyphs in multilingual titles.
+function fitEditorTitle(heading) {
+  const text = heading.firstElementChild;
+  const available = heading.getBoundingClientRect().width;
+  if (!available) return;
+  text.style.fontSize = '';
+  if (text.getBoundingClientRect().width <= available) return;
+  let low = 0, high = parseFloat(getComputedStyle(heading).fontSize);
+  while (high - low > 0.1) {
+    const size = (low + high) / 2;
+    text.style.fontSize = size + 'px';
+    if (text.getBoundingClientRect().width <= available) low = size;
+    else high = size;
+  }
+  text.style.fontSize = low + 'px';
 }
 function renderChrome() {
   $('#leave').innerHTML = icon('back', 15) + L('Library', '资料库');
@@ -117,6 +138,12 @@ function renderChrome() {
   $('#session-status').innerHTML = live
     ? '<i></i> ' + L('Audience window open', '观众窗口已打开')
     : L('Private workspace', '演讲者工作区');
+  renderPresentationTools();
+  const timer = $('#presentation-timer');
+  timer.hidden = !live;
+  timer.title = L('Elapsed presentation time', '演示已用时间');
+  timer.setAttribute('aria-label', timer.title);
+  if (live) updatePresentationTimer();
   $('#session').innerHTML = live
     ? icon('close') + L('End session', '结束演示')
     : icon('play') + L('Present', '开始演示');
@@ -124,7 +151,7 @@ function renderChrome() {
   $('#add').hidden = live;
   $('#add').disabled = !stageReady;
   $('#session').disabled = !live && !stageReady;
-  $('#assign-older').hidden = live || !stageReady || !chapterPreview || !selected.unassignedCount;
+  $('#assign-older').hidden = live || !stageReady || !selected.pageKey || !selected.unassignedCount;
   $('#assign-older').textContent = L('Assign older notes to this page', '将旧批注归到当前页');
   const rearrange = $('#rearrange-notes');
   rearrange.textContent = L('Rearrange Note', '整理批注编号');
@@ -149,90 +176,13 @@ function renderChrome() {
     selected.title +
     ' · PresenTwin';
 }
-function openAudience() {
-  const url = new URL(location.href);
-  url.hash = 'audience';
-  url.searchParams.set('pt-lang', language);
-  return window.open(
-    url.href,
-    'presentwin-' + newId(),
-    'popup=yes,width=1152,height=720,resizable=yes,scrollbars=no'
-  );
-}
-function startLive() {
-  if (!selected || live) return;
-  const popup = openAudience();
-  if (!popup) {
-    tell(
-      L(
-        'The browser blocked the audience window. Use the pop-up icon beside the address bar to allow pop-ups for PresenTwin, then click Present again.',
-        '浏览器拦住了观众窗口。请通过地址栏旁的弹窗图标允许 PresenTwin 打开窗口，再点击“开始演示”。'
-      )
-    );
-    return;
-  }
-  audience = popup;
-  live = true;
-  operationSession = newId();
-  liveOperations = operationIndex(selected.notes);
-  conditionHistory.clear();
-  drag = null;
-  $('#pins').classList.remove('dragging');
-  expanded = initialNoteState(selected.notes);
-  // A fresh browsing context reruns the source scripts and discards preparatory
-  // DOM, form and scroll changes. Messages from the former frame fail the source check.
-  const previousStage = $('#stage');
-  const stage = previousStage.cloneNode(false);
-  if (chapterPreview && selected.pageKey)
-    stage.src = chapterPreview.base + selected.pageKey.split('/').map(encodeURIComponent).join('/');
-  stageDocumentId = '';
-  stageReady = false;
-  pins.clear();
-  pinViewport = null;
-  targetNames.clear();
-  previousStage.replaceWith(stage);
-  placement = null;
-  locating = null;
-  picking = false;
-  lastFrame = null;
-  renderChrome();
-  renderOverlay();
-  configure(true);
-  applyOperations({type:'start'});
-  $('#stage').focus({ preventScroll: true });
-}
-function endLive() {
-  if (!live) return;
-  live = false;
-  operationSession = '';
-  mediaGeneration = '';
-  conditionHistory.clear();
-  presenterKeys.clear();
-  const popup = audience;
-  audience = null;
-  if (popup && !popup.closed) popup.close();
-  lastFrame = null;
-  if (selected) {
-    renderChrome();
-    renderOverlay();
-    configure();
-  }
-}
-setInterval(() => {
-  if (live && audience?.closed) {
-    endLive();
-    tell(L('Audience window closed.', '观众窗口已关闭。'));
-  } else if (live && !lastFrame) configure(true);
-}, 500);
-window.addEventListener('pagehide', () => {
-  if (audience && !audience.closed) audience.close();
-});
 function stageMessage(message) {
   $('#stage')?.contentWindow.postMessage({...message, documentId:stageDocumentId}, '*');
 }
 // The same iframe WindowProxy survives chapter navigation. Bind observations
 // and asynchronous disk reads to the document that requested them.
 function clearChapter() {
+  resetPresentationTools();
   stageReady = false;
   if (dialog.open) dialog.close();
   selected = {...selected, notes:[], pageKey:''};
@@ -252,12 +202,21 @@ function clearChapter() {
   renderOverlay();
 }
 async function stageArrived(msg) {
+  pendingChapterArrival = null;
   stageDocumentId = msg.documentId;
   if (chapterPreview) {
+    chapterPreview.pageKey = msg.pageKey;
     clearChapter();
     const project = selected;
-    await finishNoteWrites();
-    const notes = await readNotes(project, msg.pageKey);
+    let notes;
+    try {
+      await finishNoteWrites();
+      notes = await readNotes(project, msg.pageKey);
+    } catch (error) {
+      if (!(error instanceof LauncherDisconnected)) throw error;
+      if (stageDocumentId === msg.documentId && selected === project) pendingChapterArrival = msg;
+      return;
+    }
     if (stageDocumentId !== msg.documentId || selected !== project) return;
     selected = {...project, notes, pageKey:msg.pageKey};
     editExpanded = initialNoteState(notes);
@@ -284,7 +243,7 @@ async function assignOlderNotes() {
   showDialog(L('Assign older notes to this page', '将旧批注归到当前页'),
     '<p>' + safe(project.pageKey) + '</p><form>' + legacy.map(n =>
       '<label class="row"><input type="checkbox" name="older" value="'+safe(n.id)+'"><span>'+
-      safe(n.text || noteLabel(n.number ?? legacy.indexOf(n)+1))+'</span></label>').join('') +
+      formatNoteText(n.text || noteLabel(n.number ?? legacy.indexOf(n)+1))+'</span></label>').join('') +
     '<div class="dialog-actions"><button type="button" class="btn" data-close>'+L('Cancel','取消')+
     '</button><button class="btn primary">'+L('Assign selected notes','将所选批注归到本页')+'</button></div></form>');
   dialog.querySelector('form').onsubmit = guard(async e => {
@@ -312,7 +271,6 @@ async function assignOlderNotes() {
     configure(true);
   });
 }
-let liveOperations;
 function configure(refresh = false) {
   if (!selected || !stageReady) return;
   const index = live ? liveOperations : operationIndex(selected.notes);
@@ -331,15 +289,25 @@ function configure(refresh = false) {
     for (const selector of sources.keys()) list.push({kind,selector});
   }
   stageMessage({pt:'config',notes,references:[...references],targets,watched,
-    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,refresh,mediaGeneration,session:operationSession});
+    keys:[...(index.byChannel.get('key')?.keys() || [])],picking,live,laserEnabled,refresh,mediaGeneration,session:operationSession});
 }
 function noteLabel(index) {
   return L('Note ' + index, '批注 ' + index);
 }
 window.addEventListener('message', (e) => {
   if (!selected) return;
+  if (presenterLens?.ready(e)) return;
+  if (audience && e.source === audience && e.data?.pt === 'dismiss-magnifier') {
+    closeMagnifier();
+    return;
+  }
+  if (audience && e.source === audience && e.data?.pt === 'audience-lens-media') {
+    connectLensMedia('audience', e.ports[0], e.data.generation);
+    return;
+  }
   if (audience && e.source === audience && e.data?.pt === 'audience-ready') {
     mediaGeneration = newId();
+    publishPresentationTools();
     audience.postMessage({ pt: 'audience-language', language }, '*');
     if (lastFrame) audience.postMessage({ pt: 'audience-frame', frame: lastFrame }, '*');
     configure(true);
@@ -359,6 +327,11 @@ window.addEventListener('message', (e) => {
     return;
   }
   if (!stageReady) return;
+  if (msg.type === 'laser' && live && laserEnabled && !magnifying && msg.session === operationSession) {
+    laserPoint = Number.isFinite(msg.x) && Number.isFinite(msg.y) ? {x:msg.x, y:msg.y} : null;
+    publishPresentationTools();
+    return;
+  }
   if (msg.type === 'media-port' && e.ports[0]) {
     if (live && audience && !audience.closed && msg.generation === mediaGeneration)
       audience.postMessage({pt:'media-port', generation:mediaGeneration}, '*', [e.ports[0]]);
@@ -367,6 +340,7 @@ window.addEventListener('message', (e) => {
   }
   if (msg.type === 'frame' && live && audience && !audience.closed) {
     lastFrame = msg.frame;
+    presenterLens.paint(lastFrame);
     audience.postMessage({ pt: 'audience-frame', frame: msg.frame }, '*');
   }
   if (msg.type === 'pins' && Array.isArray(msg.pins)) {

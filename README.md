@@ -70,7 +70,7 @@ Open the **Field guide** in the library sidebar for help with notes, operations,
 
 To move a note to a specific number, choose **Change note number** in that note. Choose **Rearrange Note** in Prepare to close gaps in the numbering.
 
-On first open, PresenTwin saves the size of the presenter’s page area with the note list closed. Change the width and height in **Prepare → Workspace → Project settings**. Opening the note list or resizing the window scales the page and its pins together.
+In a linked folder, each page keeps its notes under its relative HTML path. Adding or removing other pages preserves that association. For older notes without a page, open the intended page and choose **Workspace → Assign older notes to this page**.
 
 ![The showcase in Prepare mode with the Add note button and a note count of zero.](assets/readme/prepare.en.png)
 
@@ -88,13 +88,13 @@ Use **Info** to change a card’s title, description, HTML path or URL, and anno
 
 On first open, PresenTwin saves the size of the presenter page with the note list closed. The page, pins, and note boxes scale together in Prepare and Present. To change the size, open **Workspace → Project settings** in Prepare or **Info** in the library. Enter a width and height in pixels, choose **1280 × 720 (16:9)**, or select **Use current window**, then save.
 
-To move your work, copy the app folder with its settings, catalog, annotations and source pages. Reconnect any sources outside that folder on the new computer. On upgrade, PresenTwin converts projects it finds in the previous browser library into local files.
+To move your work, copy the app folder with its settings, catalog, annotations and source pages. Reconnect any sources outside that folder on the new computer. To migrate the older IndexedDB library, open `PresenTwin.html` directly in the browser profile and at the file location previously used. Choose your workspace folder. After conversion, the desktop helper can open the resulting catalog and notes.
 
 PresenTwin reads the current source each time you open a project. If a file moves or a URL changes, use **Info**. A red warning identifies changed pin or operation targets; use **Place again** or select a new target.
 
 ## Page compatibility
 
-Standalone pages using HTML, CSS, JavaScript, and SVG are a good fit. In the desktop app, use **Choose source folder** for a multi-page talk and select its top-level entry. Chapters can navigate with relative links or JavaScript and load assets from the selected folder. For a single HTML page, folder import embeds assets referenced in the HTML and CSS. Bundle other runtime dependencies for that mode. Public URLs require a connection and cross-origin read permission (CORS); requests do not include login credentials.
+Standalone pages using HTML, CSS, JavaScript, and SVG are a good fit. In the desktop app, use **Choose source folder** for a multi-page talk and select its top-level entry. Chapters can navigate with relative links or JavaScript and load assets from the selected folder. In direct-browser mode, folder import embeds assets referenced in the entry HTML and CSS. Bundle other runtime dependencies for that mode. Public URLs require a connection and cross-origin read permission (CORS); requests do not include login credentials.
 
 The presenter page runs in an isolated frame. PresenTwin copies visible document content and control values to the audience view, removes active content from the copy, and scales it to the display. Some content, including embedded sites, page storage, shadow DOM, audio, and protected media, needs presentation-specific integration. Readable canvas animations and video send new frames directly to the audience window. Playback depends on the device and display. Browsers without the required capture APIs use periodic snapshots. CSS animation timing can vary between displays. See **Field guide → Page compatibility** in the app for details.
 
@@ -107,7 +107,17 @@ node scripts/build.mjs
 node scripts/build.mjs --check
 ```
 
-For the optional local test suites, run `node tests/model.test.cjs` for model checks and `node tests/file-library.cjs` for browser tests. The browser suite requires Playwright and Chromium; set `PLAYWRIGHT_MODULE` or `CHROME_BIN` to use an existing installation.
+On its first open, a source checkout initializes its writable settings and catalog from `packaging/starter/`. Keep personal changes in the workspace. Edit the starter to change the examples for future installations. Before updating an older Git checkout that tracked your working library, back up `settings.json`, `projects/`, and any externally stored source files.
+
+To run the regression suite, install Go 1.25+ and use the following commands from the checkout.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+The suite checks the generated HTML, model, helper, and browser storage. On Linux it also builds the helper and runs two-window and upgrade tests in temporary workspaces. Set `CHROME_BIN` for a system Chrome executable or `PLAYWRIGHT_MODULE` for a preinstalled Playwright. On a graphical Linux desktop, set `PT_TEST_DESKTOP=1` to exercise the GTK shortcut. The optional ACS talk integration runs when `ACS_PRESENTATION_DIR` points to the talk’s presentation folder.
 
 ### Build desktop installers
 

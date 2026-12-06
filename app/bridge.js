@@ -1,5 +1,5 @@
 // Page and control messages come from the parent. Media uses a dedicated port.
-function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pageKey) {
+function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pageKey, createCapture) {
   if (folderBase) pageUrl = location.href;
   let media, mediaGeneration;
   let notes = [],
@@ -11,10 +11,32 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     lastPins = '';
   const documentId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   const send = (type, fields = {}) => parent.postMessage({ pt: 'stage', type, documentId, ...fields }, '*');
+  const capture = createCapture(pageUrl);
+  let lastHtml;
   const motion = createAnimations(() => {
     clearTimeout(timer);
     snapshot();
   });
+  let laserEnabled = false, laserFrame = 0, laserPosition = null;
+  function trackLaser(event) {
+    if (!live || !laserEnabled) return;
+    laserPosition = {x:event.clientX / innerWidth, y:event.clientY / innerHeight};
+    if (!laserFrame) laserFrame = requestAnimationFrame(() => {
+      laserFrame = 0;
+      if (live && laserEnabled && laserPosition) send('laser', {...laserPosition, session});
+    });
+  }
+  function clearLaser() {
+    if (laserPosition && live && laserEnabled) send('laser', {session});
+    laserPosition = null;
+  }
+  addEventListener('pointermove', trackLaser, true);
+  addEventListener('pointerdown', trackLaser, true);
+  addEventListener('pointerout', e => { if (!e.relatedTarget) clearLaser(); }, true);
+  for (const type of ['pointerup','pointercancel'])
+    addEventListener(type, e => { if (e.pointerType === 'touch') clearLaser(); }, true);
+  addEventListener('blur', clearLaser);
+
   function find(selector) {
     try {
       return selector ? document.querySelector(selector) : null;
@@ -138,79 +160,14 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
       // Crossing an iframe in a single pointer move can omit the outgoing event.
       if (hovered.size) updateHover(new Set([...hovered].filter(s=>resolved.get(s)?.matches(':hover'))));
     }
-    const copy = document.documentElement.cloneNode(true);
-    const originals = document.documentElement.querySelectorAll('*');
-    const clones = copy.querySelectorAll('*');
-    const {tracks, targets: animatedTargets} = motion.capture();
-    const markMotion = (el, clone) => {
-      if (animatedTargets.has(el)) clone.setAttribute('data-presentwin-motion', animatedTargets.get(el));
-    };
-    markMotion(document.documentElement, copy);
-    const scrolls = [];
-    originals.forEach((el, i) => {
-      const clone = clones[i];
-      markMotion(el, clone);
-      if (el !== document.scrollingElement && (el.scrollTop || el.scrollLeft)) {
-        clone.setAttribute('data-presentwin-scroll', String(i));
-        scrolls.push(['[data-presentwin-scroll="' + i + '"]', el.scrollLeft, el.scrollTop]);
-      }
-      if (el === document.activeElement && el !== document.body)
-        clone.setAttribute('data-presentwin-focus', '');
-      if (el instanceof HTMLInputElement) {
-        clone.setAttribute('value', el.type === 'password' ? '' : el.value);
-        clone.toggleAttribute('checked', el.checked);
-      } else if (el instanceof HTMLTextAreaElement) clone.textContent = el.value;
-      else if (el instanceof HTMLOptionElement) clone.toggleAttribute('selected', el.selected);
-      else if (el instanceof HTMLCanvasElement || el instanceof HTMLVideoElement) {
-        if (media?.mark(el, clone)) return;
-        try {
-          let canvas = el;
-          if (el instanceof HTMLVideoElement) {
-            if (!el.videoWidth) return;
-            canvas = document.createElement('canvas');
-            canvas.width = el.videoWidth;
-            canvas.height = el.videoHeight;
-            canvas.getContext('2d').drawImage(el, 0, 0);
-          }
-          clone.style.backgroundImage = 'url("' + canvas.toDataURL() + '")';
-          clone.style.backgroundSize = '100% 100%';
-          if (el instanceof HTMLVideoElement) clone.setAttribute('poster', canvas.toDataURL());
-        } catch {
-          /* Cross-origin media may disallow pixel access. */
-        }
-      }
-    });
-    media?.prune();
-    // Strip active content before transporting the visible document.
-    copy
-      .querySelectorAll(
-        'script,base,iframe,object,embed,meta[http-equiv],link[rel="preload"],link[rel="modulepreload"]'
-      )
-      .forEach((el) => el.remove());
-    if (pageUrl && /^https?:\/\//i.test(document.baseURI)) {
-      const base = document.createElement('base');
-      base.href = document.baseURI;
-      copy.querySelector('head').prepend(base);
-    }
-    for (const el of [copy, ...copy.querySelectorAll('*')]) {
-      for (const a of Array.from(el.attributes)) {
-        if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
-      }
-    }
-    const frame = {
-      mediaGeneration,
-      html: copy.outerHTML,
-      tracks,
-      x: scrollX,
-      y: scrollY,
-      scrolls,
-      width: innerWidth,
-      height: innerHeight
-    };
-    const encoded = JSON.stringify(frame);
-    if (encoded !== lastFrame) {
+    const {tracks, targets} = motion.capture();
+    const {html, scrolls} = capture.read(targets, media);
+    const state = {mediaGeneration, tracks, scrolls, x:scrollX, y:scrollY, width:innerWidth, height:innerHeight};
+    const encoded = JSON.stringify(state);
+    if (html !== lastHtml || encoded !== lastFrame) {
+      lastHtml = html;
       lastFrame = encoded;
-      send('frame', { frame });
+      send('frame', {frame:{...state, html}});
     }
   }
   function schedule() {
@@ -506,6 +463,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     'scroll',
     e => {
       const node = e.target === document ? document.scrollingElement : e.target;
+      capture.scroll(node);
       const subscriptions = stateTargets.get(node);
       if (live && subscriptions) observeConditions(subscriptions);
       schedule();
@@ -571,6 +529,7 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     for (const key of heldKeys) releaseKey(key);
   });
   function referencesChanged() {
+    capture.invalidate();
     referencesDirty = true;
     sampleDirty = true;
     schedule();
@@ -579,7 +538,19 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
   addEventListener('load', referencesChanged, true);
   addEventListener('message', (e) => {
     if (e.source !== parent || e.data?.documentId !== documentId) return;
+    if (e.data.pt === 'lens-media') {
+      const port = e.ports[0];
+      if (media && e.data.generation === mediaGeneration) media.attachLens(e.data.name, port);
+      else port?.close();
+      return;
+    }
+    if (e.data.pt === 'laser') {
+      laserEnabled = e.data.enabled;
+      laserPosition = null;
+      return;
+    }
     if (e.data.pt === 'leave-hover') {
+      clearLaser();
       pointerInside = false;
       if (live) updateHover(new Set());
       return;
@@ -647,9 +618,11 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
     session = e.data.session;
     watched = e.data.watched || [];
     live = e.data.live;
+    laserEnabled = live && e.data.laserEnabled;
     watchAppearance();
     motion.live(live);
     if (mediaGeneration !== e.data.mediaGeneration) {
+      capture.invalidate();
       mediaGeneration = e.data.mediaGeneration;
       media?.close();
       media = null;
@@ -709,69 +682,6 @@ function presenterBridge(pageUrl, createMedia, folderBase, createAnimations, pag
   else initialize();
 }
 
-function audienceBridge(createMedia, createAnimations) {
-  const syncAnimations = createAnimations();
-  let media, channelGeneration, frameGeneration;
-  // Patch changed nodes so form controls, images and CSS animations survive ordinary updates.
-  function patch(current, next) {
-    if (!current.isEqualNode(next)) {
-      if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
-        current.replaceWith(document.importNode(next, true));
-        return;
-      }
-      if (next.nodeType !== 1) {
-        current.nodeValue = next.nodeValue;
-        return;
-      }
-      for (const attr of Array.from(current.attributes))
-        if (!next.hasAttribute(attr.name)) current.removeAttribute(attr.name);
-      for (const attr of next.attributes)
-        if (current.getAttribute(attr.name) !== attr.value)
-          current.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
-      const children = Array.from(current.childNodes);
-      Array.from(next.childNodes).forEach((child, i) => {
-        if (children[i]) patch(children[i], child);
-        else current.append(document.importNode(child, true));
-      });
-      children.slice(next.childNodes.length).forEach((node) => node.remove());
-    }
-  }
-  let scrolled = [];
-  addEventListener('message', (e) => {
-    if (e.source !== parent) return;
-    if (e.data?.pt === 'media-port' && e.ports[0]) {
-      media?.close();
-      media = createMedia(e.ports[0]);
-      channelGeneration = e.data.generation;
-      if (channelGeneration === frameGeneration) media.sync();
-      return;
-    }
-    if (e.data?.pt !== 'paint') return;
-    const frame = e.data.frame;
-    const dom = new DOMParser().parseFromString(frame.html, 'text/html');
-    const nextScrolls = new Set(frame.scrolls.map(([selector]) => selector));
-    for (const selector of scrolled) {
-      if (!nextScrolls.has(selector)) document.querySelector(selector)?.scrollTo(0, 0);
-    }
-    patch(document.documentElement, dom.documentElement);
-    if (frameGeneration !== frame.mediaGeneration) syncAnimations([]);
-    syncAnimations(frame.tracks || []);
-    frameGeneration = frame.mediaGeneration;
-    if (channelGeneration === frameGeneration) media?.sync();
-    const focus = document.querySelector('[data-presentwin-focus]');
-    if (focus && focus !== document.activeElement) focus.focus?.({ preventScroll: true });
-    else if (!focus && document.activeElement !== document.body) document.activeElement?.blur?.();
-    scrollTo({ left: frame.x, top: frame.y, behavior: 'instant' });
-    for (const [selector, x, y] of frame.scrolls) {
-      try {
-        document.querySelector(selector)?.scrollTo({ left: x, top: y, behavior: 'instant' });
-      } catch {}
-    }
-    scrolled = frame.scrolls.map((s) => s[0]);
-  });
-  parent.postMessage({ pt: 'mirror-ready' }, '*');
-}
-
 function stageDocument(html, pageUrl, folderBase, pageKey = '') {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   if (pageUrl) {
@@ -791,77 +701,7 @@ function stageDocument(html, pageUrl, folderBase, pageKey = '') {
     JSON.stringify(pageUrl || null).replace(/</g, '\\u003c') +
     ',' + presenterMedia.toString() + ',' + JSON.stringify(folderBase || null) +
     ',' + presenterAnimations.toString() + ',' + JSON.stringify(pageKey).replace(/</g, '\\u003c') +
-    ')';
+    ',' + createFrameCapture.toString() + ')';
   dom.head.prepend(bridge);
   return '<!doctype html>' + dom.documentElement.outerHTML;
-}
-
-// The audience shell receives page frames only. It never loads the project library.
-function audienceShell() {
-  const view = document.querySelector('iframe');
-  let frame,
-    ready = false;
-  function paint() {
-    if (!frame || !ready) return;
-    const scale = Math.min(innerWidth / frame.width, innerHeight / frame.height);
-    view.style.width = frame.width + 'px';
-    view.style.height = frame.height + 'px';
-    view.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
-    view.contentWindow.postMessage({ pt: 'paint', frame }, '*');
-    document.querySelector('p').hidden = true;
-  }
-  addEventListener('message', (e) => {
-    if (e.source === view.contentWindow && e.data?.pt === 'mirror-ready') {
-      ready = true;
-      opener?.postMessage({ pt: 'audience-ready' }, '*');
-      paint();
-    }
-    if (e.source !== opener) return;
-    if (e.data?.pt === 'media-port' && e.ports[0]) {
-      if (ready) view.contentWindow.postMessage(e.data, '*', [e.ports[0]]);
-      else e.ports[0].close();
-      return;
-    }
-    if (e.data?.pt === 'audience-language') {
-      const zh = e.data.language === 'zh-CN';
-      document.documentElement.lang = zh ? 'zh-CN' : 'en';
-      document.title = 'PresenTwin · ' + (zh ? '观众窗口' : 'Audience');
-      document.querySelector('p').textContent = zh
-        ? '正在连接演讲者窗口…'
-        : 'Connecting to the presenter…';
-      view.title = zh ? '观众演示页面' : 'Audience presentation';
-      return;
-    }
-    if (e.data?.pt !== 'audience-frame') return;
-    frame = e.data.frame;
-    paint();
-  });
-  addEventListener('resize', paint);
-  addEventListener('pagehide', () => opener?.postMessage({ pt: 'audience-left' }, '*'));
-}
-function audienceDocument() {
-  const nonce = newId();
-  const child =
-    '<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src &#39;nonce-' +
-    nonce +
-    '&#39;; object-src &#39;none&#39;; frame-src &#39;none&#39;; form-action &#39;none&#39;"><script nonce="' +
-    nonce +
-    '">(' +
-    audienceBridge.toString() +
-    ')(' + audienceMedia.toString() + ',' + audienceAnimations.toString() + ')<\/script>';
-  return (
-    '<!doctype html><html lang="' +
-    language +
-    '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PresenTwin · ' +
-    L('Audience', '观众窗口') +
-    '</title><style>*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#11171a;color:white;font:16px system-ui}p{position:absolute;inset:45% 0;text-align:center}iframe{position:absolute;left:50%;top:50%;border:0;pointer-events:none;background:white}</style><body><p>' +
-    L('Connecting to the presenter…', '正在连接演讲者窗口…') +
-    '</p><iframe tabindex="-1" sandbox="allow-scripts" title="' +
-    L('Audience presentation', '观众演示页面') +
-    '" srcdoc="' +
-    escapeHtml(child) +
-    '"></iframe><script>(' +
-    audienceShell.toString() +
-    ')()<\/script></body></html>'
-  );
 }

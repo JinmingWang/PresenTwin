@@ -83,7 +83,7 @@ function editProjectDetails(project) {
         if (!project && !row.description) row.description = page.description;
       }
       await saveProjectDetails(row, !project);
-      await refresh();
+      await refresh(id);
       dialog.close();
       renderLibrary();
     } finally { button.disabled = false; }

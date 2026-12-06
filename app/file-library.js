@@ -110,19 +110,34 @@ function readNotesData(data, pageKey) {
 async function readNotes(row, pageKey) {
   return readNotesData(await readJson(notesPath(row)), pageKey);
 }
-async function refresh() {
+// A targeted refresh still reconciles catalog additions, removals and moved annotation files.
+async function refresh(changedId) {
+  const cached = new Map(projects.map(project => [project.id, project]));
   const rows = await readCatalog();
   projects = await Promise.all(rows.map(async row => {
     const project = {description:'', favorite:false, updated:0, ...row, file:displaySource(row)};
+    const previous = cached.get(row.id);
+    if (changedId !== undefined && row.id !== changedId && previous?.annotationPath === row.annotationPath && !previous.noteError) {
+      project.noteCount = previous.noteCount;
+      project.unassignedCount = previous.unassignedCount;
+      project.notesModified = previous.notesModified;
+      project.updated = Math.max(project.updated, previous.notesModified);
+      return project;
+    }
     try {
       const path = notesPath(row);
       const file = await (await workspaceFile(path)).getFile();
       const notes = readNotesData(await readJson(path, file));
       project.noteCount = notes.length;
       project.unassignedCount = notes.filter(note => !note.pageKey).length;
+      project.notesModified = file.lastModified;
       project.updated = Math.max(project.updated, file.lastModified);
     }
-    catch (error) { project.noteCount = 0; project.noteError = error.message; }
+    catch (error) {
+      if (error instanceof LauncherDisconnected) throw error;
+      project.noteCount = 0;
+      project.noteError = error.message;
+    }
     return project;
   }));
 

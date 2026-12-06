@@ -370,8 +370,7 @@ h3 {
 .card-title h3,
 .file-name,
 .note-text,
-.guide p,
-.editor-heading h1 {
+.guide p {
   overflow-wrap: anywhere;
 }
 .icon-btn {
@@ -534,7 +533,7 @@ label.field {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-#toast {
+#upgrade-status, #launcher-status, #toast {
   position: fixed;
   bottom: 20px;
   left: 50%;
@@ -547,7 +546,8 @@ label.field {
   max-width: 94vw;
   box-shadow: 0 2px 6px #0002;
 }
-#toast:empty {
+#upgrade-status, #launcher-status { top: 12px; bottom: auto; pointer-events: none; }
+#upgrade-status:empty, #launcher-status:empty, #toast:empty {
   display: none;
 }
 .guide {
@@ -597,7 +597,8 @@ label.field {
 }
 .editor-heading {
   padding: 17px 24px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -816,9 +817,6 @@ label.field {
   }
   .search input {
     width: 100%;
-  }
-  .editor-heading {
-    flex-wrap: wrap;
   }
   .editor-bar {
     height: auto;

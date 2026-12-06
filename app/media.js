@@ -1,7 +1,7 @@
 // This channel carries only readable pixels between the two isolated page frames.
-function presenterMedia(port) {
+function presenterMedia(port, sources = new Map()) {
   const ids = new WeakMap();
-  const sources = new Map();
+  const lenses = new Map();
   const active = new Map();
   const failed = new WeakMap();
   let serial = 0;
@@ -100,6 +100,11 @@ function presenterMedia(port) {
     }
   };
   return {
+    attachLens(name, port) {
+      lenses.get(name)?.close();
+      if (port) lenses.set(name, presenterMedia(port, sources));
+      else lenses.delete(name);
+    },
     mark(element, clone) {
       if (failed.get(element) === (element.srcObject || element.currentSrc || '') || typeof createImageBitmap !== 'function') return false;
       if (element instanceof HTMLVideoElement) {
@@ -125,6 +130,8 @@ function presenterMedia(port) {
       }
     },
     close() {
+      for (const lens of lenses.values()) lens.close();
+      lenses.clear();
       for (const id of active.keys()) stop(id);
       port.close();
     }

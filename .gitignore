@@ -5,12 +5,10 @@ node_modules/
 /screenshots/
 npm-debug.log*
 
-# Local test suites and colocated test files
-tests/
-test/
-__tests__/
-*.test.*
-*.spec.*
+# Historical local test scripts and writable source-checkout data
+/tests/historical/
+/projects/
+/settings.json
 
 # Exported projects can contain private presenter notes
 *.presentwin.json
@@ -25,7 +23,10 @@ __tests__/
 .DS_Store
 Thumbs.db
 
+# Keep new local scratch lists private; the two original lists document project history.
 TODO*
+!/TODO.md
+!/TODO.zh-CN.md
 
 # Generated offline release installers
 /dist/
